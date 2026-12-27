@@ -17,7 +17,7 @@ import java.io.File;
  * tela existir (mostrar). Nenhuma falha daqui pode impedir o jogo de abrir.
  */
 public final class Carregador implements Runnable {
-    private static final String VERSAO = "0.4.0";
+    private static final String VERSAO = "0.5.0";
     private static final int INTERVALO = 500;
     private static final int TEMPO_NA_TELA = 6000;
     private static boolean ligado;

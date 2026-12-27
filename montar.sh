@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Monta o APK pronto: Fusion 4.2 em ingles + carregador Oi Fusion.
-# Uso: ./montar.sh fusion-original.apk chave.keystore saida.apk
+# Monta o APK pronto: Fusion 4.2 + carregador Oi Fusion.
+# Uso: ./montar.sh fusion-original.apk chave.keystore saida.apk [pasta-traduzida]
+# A pasta-traduzida guarda o data.unity3d e o global-metadata.dat feitos por traducao/.
 # Precisa de: NDK (variavel NDK), apktool.jar (APKTOOL), android.jar (ANDROID_JAR),
 #             javac, dalvik-exchange, zip, zipalign e apksigner.
 set -euo pipefail
 
 original=$(realpath "$1"); chave=$(realpath "$2"); saida=$(realpath -m "$3")
+traduzido=${4:+$(realpath "$4")}
 raiz=$(cd "$(dirname "$0")" && pwd)
 versao=$(sed -n 's/.*VERSAO = "\(.*\)";/\1/p' "$raiz/java/oifusion/Carregador.java")
 clang="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
@@ -47,6 +49,14 @@ echo "4/5 APK"
 cp "$original" junto.apk
 zip -q -d junto.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.MF' classes.dex || true
 (cd novo && zip -q -r ../junto.apk .)
+if [ -n "$traduzido" ]; then
+  mkdir -p trad/assets/bin/Data/Managed/Metadata
+  ln -s "$traduzido/data.unity3d" trad/assets/bin/Data/data.unity3d
+  ln -s "$traduzido/global-metadata.dat" trad/assets/bin/Data/Managed/Metadata/global-metadata.dat
+  # o Unity le o data.unity3d direto do APK: ele precisa ficar sem compressao
+  (cd trad && zip -q -0 ../junto.apk assets/bin/Data/data.unity3d \
+           && zip -q ../junto.apk assets/bin/Data/Managed/Metadata/global-metadata.dat)
+fi
 zipalign -f 4 junto.apk alinhado.apk
 
 echo "5/5 Assinatura"
