@@ -11,11 +11,15 @@ using System.Threading.Tasks;
 namespace FusionOnline;
 
 /// <summary>
-/// Abre a conexão mesmo quando a operadora ou o roteador diz que o endereço não existe. O endereço do túnel é novo a cada vez,
-/// e quem pergunta por ele cedo demais guarda o "não existe" por vários minutos. Nesse caso, pergunta a um DNS público por HTTPS.
+/// Abre a conexão mesmo quando o DNS ainda não conhece o endereço. O do túnel é novo a cada vez, e quem pergunta por ele cedo
+/// demais guarda o "não existe" por vários minutos. Todos os túneis ficam atrás dos mesmos servidores da Cloudflare, que
+/// escolhem o destino pelo nome que vai no TLS. Então basta achar "trycloudflare.com", que existe sempre.
+/// Se o DNS do celular falhar, pergunta a um DNS público por HTTPS.
 /// </summary>
 static class Ligacao
 {
+    const string Tuneis = "trycloudflare.com";
+
     static readonly (string ip, string nome, string caminho)[] Publicos =
     {
         ("1.1.1.1", "cloudflare-dns.com", "/dns-query"),
@@ -24,6 +28,7 @@ static class Ligacao
 
     public static async Task Abrir(TcpClient tcp, string nome, int porta, CancellationToken ct)
     {
+        if (nome.EndsWith("." + Tuneis, StringComparison.OrdinalIgnoreCase)) nome = Tuneis;
         IPAddress[] ips = null;
         Exception erro = null;
         if (IPAddress.TryParse(nome, out var direto)) ips = new[] { direto };

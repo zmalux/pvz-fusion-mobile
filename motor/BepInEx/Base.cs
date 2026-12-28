@@ -74,6 +74,9 @@ namespace BepInEx.Unity.IL2CPP
 
         public Logging.ManualLogSource Log { get; }
         public Configuration.ConfigFile Config { get; }
+        /// <summary>A parte que não toca em objetos do jogo. Roda em outra thread, enquanto o jogo carrega.</summary>
+        public virtual void Adiantar() { }
+        /// <summary>O resto, na thread do jogo.</summary>
         public abstract void Load();
 
         public T AddComponent<T>() where T : Il2CppObjectBase

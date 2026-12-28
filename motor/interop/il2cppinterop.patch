@@ -47,11 +47,53 @@ index fe272f4..f1d533d 100644
      </Reference>
    </ItemGroup>
  
+diff --git a/Il2CppInterop.Runtime/IL2CPP.cs b/Il2CppInterop.Runtime/IL2CPP.cs
+index 8953d4c..be89968 100644
+--- a/Il2CppInterop.Runtime/IL2CPP.cs
++++ b/Il2CppInterop.Runtime/IL2CPP.cs
+@@ -870,8 +870,23 @@ public static unsafe class IL2CPP
+     public static extern IntPtr il2cpp_runtime_invoke_convert_args(IntPtr method, IntPtr obj, void** param,
+         int paramCount, ref IntPtr exc);
+ 
+-    [DllImport("libil2cpp.so", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+-    public static extern void il2cpp_runtime_class_init(IntPtr klass);
++    [DllImport("libil2cpp.so", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi, EntryPoint = "il2cpp_runtime_class_init")]
++    private static extern void iniciar_classe(IntPtr klass);
++
++    // Fusion: fora da thread do jogo, o construtor estatico de uma classe dele pode falhar para sempre. As classes esperam na fila.
++    [ThreadStatic] public static bool AdiarClasses;
++    private static readonly System.Collections.Generic.Queue<IntPtr> classesAdiadas = new();
++
++    public static void il2cpp_runtime_class_init(IntPtr klass)
++    {
++        if (AdiarClasses) classesAdiadas.Enqueue(klass);
++        else iniciar_classe(klass);
++    }
++
++    public static void IniciarClassesAdiadas()
++    {
++        while (classesAdiadas.TryDequeue(out var klass)) iniciar_classe(klass);
++    }
+ 
+     [DllImport("libil2cpp.so", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+     public static extern void il2cpp_runtime_object_init(IntPtr obj);
 diff --git a/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs b/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs
-index fbdd097..b59ff3a 100644
+index fbdd097..89f9d79 100644
 --- a/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs
 +++ b/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs
-@@ -72,13 +72,16 @@ namespace Il2CppInterop.Runtime.Injection
+@@ -27,9 +27,10 @@ namespace Il2CppInterop.Runtime.Injection
+         internal static Assembly Il2CppMscorlib = typeof(Il2CppSystem.Type).Assembly;
+         internal static INativeAssemblyStruct InjectedAssembly;
+         internal static INativeImageStruct InjectedImage;
++        // Fusion: so serve para mensagens. Em emulador o tradutor de ARM mapeia o libil2cpp sem "executavel" e o .NET nao o lista.
+         internal static ProcessModule Il2CppModule = Process.GetCurrentProcess()
+             .Modules.OfType<ProcessModule>()
+-            .Last((x) => x.ModuleName is "GameAssembly.dll" or "GameAssembly.so" or "UserAssembly.dll" or "libil2cpp.so");
++            .LastOrDefault((x) => x.ModuleName is "GameAssembly.dll" or "GameAssembly.so" or "UserAssembly.dll" or "libil2cpp.so");
+ 
+         internal static IntPtr Il2CppHandle = NativeLibrary.Load("libil2cpp.so", typeof(InjectorHelpers).Assembly, null);
+ 
+@@ -72,13 +73,16 @@ namespace Il2CppInterop.Runtime.Injection
          internal static void Setup()
          {
              if (InjectedAssembly == null) CreateInjectedAssembly();
@@ -71,3 +113,21 @@ index fbdd097..b59ff3a 100644
              ClassInit ??= FindClassInit();
              FromIl2CppTypeHook.ApplyHook();
              FromNameHook.ApplyHook();
+@@ -109,7 +113,7 @@ namespace Il2CppInterop.Runtime.Injection
+         {
+             if (!TryGetIl2CppExport(name, out var address))
+             {
+-                throw new NotSupportedException($"Couldn't find {name} in {Il2CppModule.ModuleName}'s exports");
++                throw new NotSupportedException($"Couldn't find {name} in {Il2CppModule?.ModuleName ?? "libil2cpp.so"}'s exports");
+             }
+ 
+             return address;
+@@ -178,7 +182,7 @@ namespace Il2CppInterop.Runtime.Injection
+                     return classInit;
+                 }
+ 
+-                Logger.Instance.LogTrace("GameAssembly.dll: 0x{Il2CppModuleAddress}", Il2CppModule.BaseAddress.ToInt64().ToString("X2"));
++                Logger.Instance.LogTrace("GameAssembly.dll: 0x{Il2CppModuleAddress}", (Il2CppModule?.BaseAddress ?? IntPtr.Zero).ToInt64().ToString("X2"));
+                 throw new NotSupportedException("Failed to use signature for Class::Init and a substitute cannot be found, please create an issue and report your unity version & game");
+             }
+             nint pClassInit = GetClassInitSubstitute();

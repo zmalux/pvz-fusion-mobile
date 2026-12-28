@@ -2,14 +2,17 @@
 //
 // Faz duas trocas de ponteiro em memoria de dados:
 //   1. o "dlsym" que o libunity.so importa, para saber quando o il2cpp ficou pronto;
-//   2. o ponteiro de GameAPP.Update, para rodar na thread do jogo.
-// No primeiro quadro em que os arquivos do mod estao prontos, liga o motor (motor.c).
+//   2. os ponteiros de GameAPP.Awake e GameAPP.Update, para saber quando o jogo comeca a
+//      carregar e para rodar na thread dele.
+// O jogo passa dezenas de segundos em Awake. Nesse tempo outra thread liga o motor (motor.c) e
+// prepara os desvios do mod; no primeiro quadro a thread do jogo so termina de ligar.
 // Se qualquer passo falhar, o jogo continua como se o mod nao existisse.
 #include <android/log.h>
 #include <dlfcn.h>
 #include <elf.h>
 #include <jni.h>
 #include <link.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -57,7 +60,6 @@ EXPORTA void oi_registra(const char *texto) { grava(texto); }
 
 static _Atomic int g_arquivos_prontos;
 static char g_dlls[512], g_nativas[512], g_dados[512], g_marca[600];
-static int g_tentativa;
 
 static double agora_s(void) {
     struct timespec t;
@@ -79,26 +81,79 @@ static void poe_marca(int n) {
 }
 
 // Depois destes quadros o mod e considerado estavel e a marca sai.
-enum { QUADROS_ATE_ESTAVEL = 600 };
-static int g_ligado_no_quadro;
+enum { QUADROS_ATE_ESTAVEL = 200 };
+static int g_ligado_no_quadro = -1; // -1: nada a conferir. O mod costuma ligar ja no quadro 0
 
-static void liga_mod(int quadro) {
-    g_tentativa = le_marca();
-    if (g_tentativa >= 2) {
-        escreve("O mod fechou o jogo nas duas ultimas vezes. Desta vez o jogo abre sem ele.");
-        unlink(g_marca);
-        atomic_store(&g_estado, MOD_FALHOU);
-        return;
+#define DLL "Motor"
+#define TIPO "Fusion.Ligacao"
+
+// ------------------------------------------- adianto, enquanto o jogo carrega
+
+static _Atomic int g_carregando;     // GameAPP.Awake ja comecou: o Unity e o il2cpp estao completos
+static atomic_flag g_ja_adiantou = ATOMIC_FLAG_INIT;
+static _Atomic int g_tem_adianto;    // a thread existe e precisa ser esperada
+static pthread_t g_adianto;
+static int g_resultado_adianto = -1; // so ler depois do pthread_join
+static void *(*g_thread_attach)(void *), (*g_thread_detach)(void *);
+static void *(*g_domain_get)(void);
+
+static void *adianta(void *nada) {
+    (void)nada;
+    pthread_setname_np(pthread_self(), "fusion-motor");
+    double inicio = agora_s();
+    void *t = g_thread_attach(g_domain_get());
+    int r = motor_abre(g_dlls, g_nativas, g_dados);
+    if (r == 0) r = motor_chama(DLL, TIPO, "Adiantar", g_dados);
+    if (t) g_thread_detach(t);
+    g_resultado_adianto = r;
+    escreve("Mod adiantado: resultado %d em %.1f s", r, agora_s() - inicio);
+    unlink(g_marca); // o jogo ainda pode carregar por muito tempo, e fechar nele nao e culpa do mod
+    return NULL;
+}
+
+// Chamado pelos dois lados, Awake e arquivos prontos: quem chegar por ultimo comeca.
+static void tenta_adiantar(void) {
+    if (!atomic_load(&g_carregando) || !atomic_load(&g_arquivos_prontos) || atomic_load(&g_estado) != IL2CPP_PRONTO) return;
+    if (!g_thread_attach || !g_thread_detach || !g_domain_get) return;
+    if (atomic_flag_test_and_set(&g_ja_adiantou)) return;
+    if (le_marca()) return; // o mod caiu da ultima vez: tudo na thread do jogo, sem adiantar nada
+    poe_marca(1);
+    pthread_attr_t a;
+    pthread_attr_init(&a);
+    pthread_attr_setstacksize(&a, 8 << 20); // o .NET usa mais pilha que o padrao de 1 MB
+    if (pthread_create(&g_adianto, &a, adianta, NULL) == 0) atomic_store(&g_tem_adianto, 1);
+    else unlink(g_marca);
+    pthread_attr_destroy(&a);
+}
+
+// ------------------------------------------------ na thread do jogo
+
+static int liga_motor(void) {
+    if (atomic_load(&g_tem_adianto)) {
+        pthread_join(g_adianto, NULL);
+        poe_marca(1);
+        return g_resultado_adianto ? g_resultado_adianto : motor_chama(DLL, TIPO, "Ligar", g_dados);
     }
-    poe_marca(g_tentativa + 1);
-    if (g_tentativa) {
+    int tentativa = le_marca();
+    if (tentativa >= 2) {
+        escreve("O mod fechou o jogo nas duas ultimas vezes. Desta vez o jogo abre sem ele.");
+        return 6;
+    }
+    poe_marca(tentativa + 1);
+    if (tentativa) {
         // Na segunda tentativa, o caminho mais conservador: nada pre-compilado e memoria de codigo dupla.
         escreve("Segunda tentativa, no modo seguro (demora mais para abrir).");
         setenv("DOTNET_ReadyToRun", "0", 1);
         setenv("DOTNET_EnableWriteXorExecute", "1", 1);
     }
+    int r = motor_abre(g_dlls, g_nativas, g_dados);
+    return r ? r : motor_chama(DLL, TIPO, "Ligar", g_dados);
+}
+
+static void liga_mod(int quadro) {
+    atomic_flag_test_and_set(&g_ja_adiantou); // daqui em diante e tarde para adiantar
     double inicio = agora_s();
-    int r = motor_liga(g_dlls, g_nativas, g_dados, "Motor", "Fusion.Ligacao");
+    int r = liga_motor();
     escreve("Motor: resultado %d em %.1f s", r, agora_s() - inicio);
     if (r != 0) {
         unlink(g_marca); // falhou sem derrubar o jogo
@@ -117,8 +172,14 @@ typedef struct {
     void *virtualMethodPointer;
 } MethodInfo;
 
-typedef void (*UpdateFn)(void *self, const MethodInfo *metodo);
-static UpdateFn g_update_original;
+typedef void (*MetodoFn)(void *self, const MethodInfo *metodo);
+static MetodoFn g_update_original, g_awake_original;
+
+static void awake_do_mod(void *self, const MethodInfo *metodo) {
+    atomic_store(&g_carregando, 1);
+    tenta_adiantar();
+    g_awake_original(self, metodo);
+}
 
 static void update_do_mod(void *self, const MethodInfo *metodo) {
     int quadro = atomic_fetch_add_explicit(&g_quadros, 1, memory_order_relaxed);
@@ -126,8 +187,8 @@ static void update_do_mod(void *self, const MethodInfo *metodo) {
     int estado = atomic_load_explicit(&g_estado, memory_order_relaxed);
     if (estado == IL2CPP_PRONTO && atomic_load(&g_arquivos_prontos)) {
         liga_mod(quadro);
-    } else if (estado == MOD_LIGADO && g_ligado_no_quadro && quadro - g_ligado_no_quadro > QUADROS_ATE_ESTAVEL) {
-        g_ligado_no_quadro = 0;
+    } else if (estado == MOD_LIGADO && g_ligado_no_quadro >= 0 && quadro - g_ligado_no_quadro > QUADROS_ATE_ESTAVEL) {
+        g_ligado_no_quadro = -1;
         unlink(g_marca);
         escreve("O mod esta estavel.");
     }
@@ -136,6 +197,13 @@ static void update_do_mod(void *self, const MethodInfo *metodo) {
 
 static void *(*real_dlsym)(void *, const char *);
 static void *g_il2cpp;
+
+static MetodoFn troca_metodo(MethodInfo *m, MetodoFn novo) {
+    MetodoFn original = (MetodoFn)m->methodPointer;
+    if (m->virtualMethodPointer == m->methodPointer) m->virtualMethodPointer = (void *)novo;
+    m->methodPointer = (void *)novo;
+    return original;
+}
 
 static void prepara_jogo(void) {
 #define PEGA(tipo, nome, ...) tipo (*nome)(__VA_ARGS__) = real_dlsym(g_il2cpp, #nome)
@@ -155,12 +223,14 @@ static void prepara_jogo(void) {
 
     size_t total = 0;
     void **lista = il2cpp_domain_get_assemblies(il2cpp_domain_get(), &total);
-    MethodInfo *update = NULL;
+    MethodInfo *update = NULL, *awake = NULL;
     for (size_t i = 0; i < total && !update; i++) {
         void *imagem = il2cpp_assembly_get_image(lista[i]);
         if (strcmp(il2cpp_image_get_name(imagem), "Assembly-CSharp.dll") != 0) continue;
         void *classe = il2cpp_class_from_name(imagem, "", "GameAPP");
-        if (classe) update = il2cpp_class_get_method_from_name(classe, "Update", 0);
+        if (!classe) continue;
+        update = il2cpp_class_get_method_from_name(classe, "Update", 0);
+        awake = il2cpp_class_get_method_from_name(classe, "Awake", 0);
     }
     if (!update || !update->methodPointer) {
         escreve("Nao achei GameAPP.Update; o jogo segue sem o mod.");
@@ -168,10 +238,12 @@ static void prepara_jogo(void) {
         return;
     }
 
-    g_update_original = (UpdateFn)update->methodPointer;
-    if (update->virtualMethodPointer == update->methodPointer)
-        update->virtualMethodPointer = (void *)update_do_mod;
-    update->methodPointer = (void *)update_do_mod;
+    g_domain_get = il2cpp_domain_get;
+    g_thread_attach = (void *(*)(void *))real_dlsym(g_il2cpp, "il2cpp_thread_attach");
+    g_thread_detach = (void (*)(void *))real_dlsym(g_il2cpp, "il2cpp_thread_detach");
+    // Sem o Awake o mod so liga depois do carregamento, como antes.
+    if (awake && awake->methodPointer) g_awake_original = troca_metodo(awake, awake_do_mod);
+    g_update_original = troca_metodo(update, update_do_mod);
     escreve("il2cpp pronto: %zu bibliotecas do jogo, GameAPP.Update ligado.", total);
     atomic_store(&g_estado, IL2CPP_PRONTO);
 }
@@ -307,6 +379,7 @@ EXPORTA void Java_oifusion_Carregador_arquivosProntos(JNIEnv *env, jclass classe
     }
     snprintf(g_marca, sizeof g_marca, "%s/ligando", g_dados);
     atomic_store(&g_arquivos_prontos, 1);
+    tenta_adiantar();
 }
 
 EXPORTA void Java_oifusion_Carregador_registra(JNIEnv *env, jclass classe, jstring texto) {

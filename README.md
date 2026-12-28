@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/⬇_BAIXAR_O_APK-2E7D32?style=for-the-badge" alt="Baixar o APK" height="46"></a>
+  <a href="https://github.com/zmalux/pvz-fusion-mobile/releases/latest/download/PvZ-Fusion-Mod.apk"><img src="https://img.shields.io/badge/⬇_BAIXAR_O_APK-2E7D32?style=for-the-badge" alt="Baixar o APK" height="46"></a>
 </p>
 
 <p align="center">
@@ -15,13 +15,13 @@
 
 ## 📲 Como instalar
 
-1. Toque em **Baixar o APK** e pegue o arquivo `PvZ-Fusion-Mod.apk` (cerca de 725 MB).
+1. Toque em **Baixar o APK** e pegue o arquivo `PvZ-Fusion-Mod.apk` (cerca de 680 MB).
 2. Abra o arquivo. Se o celular pedir, permita instalar apps do navegador.
 3. Abra o jogo.
 
 Não precisa de Melon, de patch nem de computador. Quando o jogo abrir, este aviso aparece no topo da tela por alguns segundos:
 
-> 🌻 **Fusion 1.0.2 • mod ligado**
+> 🌻 **Fusion 1.0.7 • mod ligado**
 
 ## 🛟 Deu algo errado?
 
@@ -86,6 +86,8 @@ Se algum passo falhar, o jogo continua sem o mod e o motivo fica no log.
 | [`online/servidor`](online/servidor) | Servidor de salas em Node.js, com túnel (`iniciar.bat`) |
 | [`traducao/textos.jsonl`](traducao/textos.jsonl) | Os textos: chinês, inglês e português |
 | [`traducao/gravar.py`](traducao/gravar.py) | Grava textos e imagens em português nos arquivos do jogo |
+| [`traducao/astc.py`](traducao/astc.py) | Comprime as texturas soltas em ASTC 4x4, com a mesma aparência |
+| [`traducao/blocos.py`](traducao/blocos.py) | Regrava os dados em blocos menores, para o jogo abrir mais rápido |
 | [`montar.sh`](montar.sh) | Compila, coloca no APK, alinha e assina |
 
 Para montar no Linux, instale `javac`, `dalvik-exchange`, `zip`, `zipalign` e `apksigner`. Depois:
@@ -100,7 +102,11 @@ unzip PvZ-Fusion-4.2-English-Android.apk 'assets/bin/Data/data.unity3d' 'assets/
 python traducao/gravar.py Pvz-Fusion-Translation-Lite/scripts ingles/assets/bin/Data \
   PVZF-Translation/PvZ_Fusion_Translator/Localization/Portuguese traduzido
 
-# 2. APK
+# 2. abertura mais rápida (opcional; pip install UnityPy astc-encoder-py lz4)
+python traducao/astc.py traduzido/data.unity3d leve.unity3d
+python traducao/blocos.py leve.unity3d traduzido/data.unity3d 16
+
+# 3. APK
 bash montar.sh PvZ-Fusion-4.2-English-Android.apk pvz-fusion-release.keystore PvZ-Fusion-Mod.apk traduzido
 ```
 

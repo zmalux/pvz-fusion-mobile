@@ -1,4 +1,4 @@
-// Liga o .NET (CoreCLR oficial para Android) dentro do jogo e chama Fusion.Ligacao.Ligar.
+// Liga o .NET (CoreCLR oficial para Android) dentro do jogo e chama o mod.
 #include <dirent.h>
 #include <dlfcn.h>
 #include <stdint.h>
@@ -34,7 +34,11 @@ static char *lista_dlls(const char *pasta) {
     return s;
 }
 
-int motor_liga(const char *dlls, const char *nativas, const char *dados, const char *dll, const char *tipo) {
+static void *g_host;
+static unsigned g_dominio;
+static DelegadoFn g_delegado;
+
+int motor_abre(const char *dlls, const char *nativas, const char *dados) {
     // Ver online/LEIA.md: sem isto o .NET 11 fechou nos testes em ARM64 emulado.
     setenv("DOTNET_EnableArm64Rcpc2", "0", 1);
     setenv("DOTNET_EnableDiagnostics", "0", 1); // nada de porta de depuracao aberta no celular
@@ -53,24 +57,25 @@ int motor_liga(const char *dlls, const char *nativas, const char *dados, const c
     void *clr = dlopen(caminho, RTLD_NOW | RTLD_GLOBAL);
     if (!clr) { escreve("Nao abri o .NET: %s", dlerror()); return 1; }
     InicializaFn inicializa = (InicializaFn)dlsym(clr, "coreclr_initialize");
-    DelegadoFn delegado = (DelegadoFn)dlsym(clr, "coreclr_create_delegate");
+    g_delegado = (DelegadoFn)dlsym(clr, "coreclr_create_delegate");
     char *lista = lista_dlls(dlls);
-    if (!inicializa || !delegado || !lista) { escreve("Faltam arquivos do .NET em %s", dlls); free(lista); return 2; }
+    if (!inicializa || !g_delegado || !lista) { escreve("Faltam arquivos do .NET em %s", dlls); free(lista); return 2; }
 
     char pastas[1024];
     snprintf(pastas, sizeof pastas, "%s/:%s/", nativas, dlls);
     const char *chaves[] = { "TRUSTED_PLATFORM_ASSEMBLIES", "NATIVE_DLL_SEARCH_DIRECTORIES", "APP_PATHS", "APP_CONTEXT_BASE_DIRECTORY",
                              "RUNTIME_IDENTIFIER", "System.Globalization.Invariant", "System.GC.Concurrent" };
     const char *valores[] = { lista, pastas, dlls, dlls, "android-arm64", "true", "false" };
-    void *host = NULL;
-    unsigned dominio = 0;
-    int r = inicializa(dlls, "fusion", (int)(sizeof chaves / sizeof *chaves), chaves, valores, &host, &dominio);
+    int r = inicializa(dlls, "fusion", (int)(sizeof chaves / sizeof *chaves), chaves, valores, &g_host, &g_dominio);
     free(lista);
     if (r < 0) { escreve("O .NET nao ligou: 0x%x", (unsigned)r); return 3; }
-
-    int (*ligar)(const char *) = NULL;
-    r = delegado(host, dominio, dll, tipo, "Ligar", (void **)&ligar);
-    if (r < 0 || !ligar) { escreve("Nao achei %s em %s: 0x%x", tipo, dll, (unsigned)r); return 4; }
     escreve(".NET ligado.");
-    return ligar(dados) == 0 ? 0 : 5;
+    return 0;
+}
+
+int motor_chama(const char *dll, const char *tipo, const char *metodo, const char *dados) {
+    int (*alvo)(const char *) = NULL;
+    int r = g_delegado(g_host, g_dominio, dll, tipo, metodo, (void **)&alvo);
+    if (r < 0 || !alvo) { escreve("Nao achei %s.%s em %s: 0x%x", tipo, metodo, dll, (unsigned)r); return 4; }
+    return alvo(dados) == 0 ? 0 : 5;
 }

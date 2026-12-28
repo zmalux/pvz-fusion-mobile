@@ -4,7 +4,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { criarServidor } = require('./servidor.js');
-const { avisador, esperarNome } = require('./aviso.js');
+const { avisador, esperarTunel } = require('./aviso.js');
 
 const windows = process.platform === 'win32';
 const local = path.join(__dirname, windows ? 'cloudflared.exe' : 'cloudflared');
@@ -47,7 +47,7 @@ function copiar(texto) {
       const achado = /https:\/\/([a-z0-9-]+\.trycloudflare\.com)/.exec(d);
       if (!achado || achado[1] === mostrado || achado[1].startsWith('api.')) return;
       mostrado = achado[1];
-      if (avisar) { console.log(`\n  Endereço de hoje: ${mostrado}\n  Deixe esta janela aberta enquanto jogam.\n`); esperarNome(mostrado).then((pronto) => pronto === mostrado && avisar(pronto)); return; }
+      if (avisar) { console.log(`\n  Endereço de hoje: ${mostrado}\n  Deixe esta janela aberta enquanto jogam.\n`); esperarTunel(mostrado).then((pronto) => pronto === mostrado && avisar(pronto)); return; }
       const copiou = copiar(mostrado);
       console.log(`\n  Endereço do servidor:\n\n      ${mostrado}\n\n  ${copiou ? 'Já está copiado.' : ''}\n  Falta o arquivo chave.json nesta pasta, então os celulares não vão achar o servidor sozinhos.\n`);
     };

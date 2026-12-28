@@ -7,29 +7,40 @@ using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using Il2CppInterop.Common;
 using Il2CppInterop.HarmonySupport;
+using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Startup;
 using Microsoft.Extensions.Logging;
 
 namespace Fusion;
 
-/// <summary>Porta de entrada: o carregador em C chama <see cref="Ligar"/> uma vez, na thread do Unity.</summary>
+/// <summary>
+/// Porta de entrada, chamada pelo carregador em C. <see cref="Adiantar"/> roda em outra thread enquanto o jogo carrega;
+/// <see cref="Ligar"/>, na thread do Unity, no primeiro quadro. Sem o adianto, Ligar faz tudo.
+/// </summary>
 public static class Ligacao
 {
     static BasePlugin mod;
+
+    public static int Adiantar(IntPtr pastaUtf8)
+    {
+        // Nesta thread o jogo não pode ver efeito nenhum: os desvios e os construtores estáticos das classes dele ficam na fila.
+        Ganchos.Adiar = true;
+        IL2CPP.AdiarClasses = true;
+        try { Carregar(pastaUtf8); return 0; }
+        catch (Exception e) { Registro.Escrever("O mod não adiantou: " + e); return 1; }
+        finally { IL2CPP.AdiarClasses = false; }
+    }
 
     public static int Ligar(IntPtr pastaUtf8)
     {
         try
         {
-            string pasta = Marshal.PtrToStringUTF8(pastaUtf8);
-            Preparar(pasta);
-            // O mod fica em outra DLL para o motor poder registrar um erro dela.
-            var dll = AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName("PvZFuzionMultiplayer"));
-            Type tipo = null;
-            foreach (var t in dll.GetTypes())
-                if (!t.IsAbstract && typeof(BasePlugin).IsAssignableFrom(t)) { tipo = t; break; }
-            if (tipo == null) throw new TypeLoadException("o mod não tem um plugin");
-            mod = (BasePlugin)Activator.CreateInstance(tipo);
+            if (mod == null) Carregar(pastaUtf8);
+            else
+            {
+                IL2CPP.IniciarClassesAdiadas();
+                Ganchos.LigarTodos();
+            }
             mod.Load();
             Registro.Escrever("Mod ligado.");
             return 0;
@@ -39,6 +50,20 @@ public static class Ligacao
             Registro.Escrever("O mod não ligou: " + e);
             return 1;
         }
+    }
+
+    static void Carregar(IntPtr pastaUtf8)
+    {
+        Preparar(Marshal.PtrToStringUTF8(pastaUtf8));
+        // O mod fica em outra DLL para o motor poder registrar um erro dela.
+        var dll = AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName("PvZFuzionMultiplayer"));
+        Type tipo = null;
+        foreach (var t in dll.GetTypes())
+            if (!t.IsAbstract && typeof(BasePlugin).IsAssignableFrom(t)) { tipo = t; break; }
+        if (tipo == null) throw new TypeLoadException("o mod não tem um plugin");
+        var novo = (BasePlugin)Activator.CreateInstance(tipo);
+        novo.Adiantar();
+        mod = novo;
     }
 
     /// <summary>Tudo que vem antes do mod: registro, pontes com o il2cpp e Harmony.</summary>

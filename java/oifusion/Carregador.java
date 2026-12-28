@@ -2,8 +2,10 @@ package oifusion;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -27,7 +29,7 @@ import java.util.zip.ZipInputStream;
  * tela existir (mostrar). Nenhuma falha daqui pode impedir o jogo de abrir.
  */
 public final class Carregador implements Runnable {
-    private static final String VERSAO = "1.0.2";
+    private static final String VERSAO = "1.0.7";
     private static final int INTERVALO = 250;
     private static final int TEMPO_NA_TELA = 6000;
     // Os mesmos numeros de oifusion.c.
@@ -54,6 +56,7 @@ public final class Carregador implements Runnable {
 
     public static void preparar(Activity tela) {
         try {
+            escolherGraficos(tela.getIntent());
             File pasta = tela.getExternalFilesDir(null);
             System.loadLibrary("oifusion");
             ligado = iniciar(pasta == null ? null : new File(pasta, "oi-fusion.log").getPath());
@@ -68,6 +71,12 @@ public final class Carregador implements Runnable {
         } catch (Throwable erro) {
             Log.e("OiFusion", "O jogo segue sem o mod", erro);
         }
+    }
+
+    /** Emulador de PC: o Vulkan deles fica sem memoria com as texturas deste jogo, entao vai de OpenGL. */
+    private static void escolherGraficos(Intent pedido) {
+        if (pedido != null && pedido.getStringExtra("unity") == null && Build.SUPPORTED_ABIS[0].startsWith("x86"))
+            pedido.putExtra("unity", "-force-gles30");
     }
 
     public static void mostrar(Activity tela) {
