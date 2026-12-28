@@ -14,6 +14,7 @@ const DESCARTAVEL = 0x80;
 
 const PADRAO = {
   porta: Number(process.env.PORT) || 8080,
+  endereco: undefined,       // undefined = aceita conexões de fora
   maxSalas: 200,
   maxJogadores: 12,          // 8 jogadores + 4 espectadores, como no mod do PC
   gracaMs: 30_000,           // tempo guardando o lugar de quem caiu
@@ -215,7 +216,7 @@ function criarServidor(opcoes = {}) {
 
   return {
     salas,
-    abrir: () => new Promise((ok, ruim) => { web.once('error', ruim); web.listen(cfg.porta, () => ok(web.address().port)); }),
+    abrir: () => new Promise((ok, ruim) => { web.once('error', ruim); web.listen({ port: cfg.porta, host: cfg.endereco }, () => ok(web.address().port)); }),
     fechar: () => {
       clearInterval(batida);
       for (const s of salas.values()) for (const m of s.membros.values()) clearTimeout(m.timer);
