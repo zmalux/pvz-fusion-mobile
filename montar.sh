@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Monta o APK pronto: Fusion 4.2 + carregador Oi Fusion.
-# Uso: ./montar.sh fusion-original.apk chave.keystore saida.apk [pasta-traduzida]
+# Uso: ./montar.sh fusion-original.apk chave.keystore saida.apk pasta-traduzida pasta-das-dlls pasta-nativa-do-.net
 # A pasta-traduzida guarda o data.unity3d e o global-metadata.dat feitos por traducao/.
+# A pasta-das-dlls sai de motor/pacote.sh. A nativa e a runtimes/android-arm64/native do pacote
+# Microsoft.NETCore.App.Runtime.android-arm64 (libcoreclr.so, libclrjit.so, libSystem.*.so e o .dex).
 # Precisa de: NDK (variavel NDK), apktool.jar (APKTOOL), android.jar (ANDROID_JAR),
 #             javac, dalvik-exchange, zip, zipalign e apksigner.
 set -euo pipefail
 
 original=$(realpath "$1"); chave=$(realpath "$2"); saida=$(realpath -m "$3")
-traduzido=${4:+$(realpath "$4")}
+traduzido=$(realpath "$4"); dlls=$(realpath "$5"); net=$(realpath "$6")
 raiz=$(cd "$(dirname "$0")" && pwd)
 versao=$(sed -n 's/.*VERSAO = "\(.*\)";/\1/p' "$raiz/java/oifusion/Carregador.java")
 clang="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
@@ -18,12 +20,18 @@ echo "1/5 Biblioteca nativa ($versao)"
 mkdir -p novo/lib/arm64-v8a
 "$clang" -O2 -Wall -Wextra -Werror -fvisibility=hidden -shared -s "-DVERSAO=\"$versao\"" \
   -Wl,-z,max-page-size=16384 -Wl,--build-id=none \
-  "$raiz/native/oifusion.c" -o novo/lib/arm64-v8a/liboifusion.so -llog -ldl
+  "$raiz"/native/{oifusion,motor,gancho}.c -o novo/lib/arm64-v8a/liboifusion.so -llog -ldl
+
+cp "$net"/lib{coreclr,clrjit,System.Native,System.Globalization.Native,System.IO.Compression.Native,System.Security.Cryptography.Native.Android}.so novo/lib/arm64-v8a/
 
 echo "2/5 Classes Java"
 javac -nowarn -source 8 -target 8 -cp "$ANDROID_JAR" -d classes "$raiz"/java/oifusion/*.java 2> javac.txt \
   || { cat javac.txt; exit 1; }
 dalvik-exchange --dex --min-sdk-version=22 --output="$obra/novo/classes2.dex" classes
+cp "$net/libSystem.Security.Cryptography.Native.Android.dex" novo/classes3.dex
+mkdir -p novo/assets/fusion
+(cd "$dlls" && zip -q -9 "$obra/novo/assets/fusion/dlls.zip" ./*.dll)
+{ sha256sum novo/assets/fusion/dlls.zip | cut -c1-16; ls "$dlls"/*.dll | wc -l; } > novo/assets/fusion/id.txt
 
 echo "3/5 Ligacao na tela do Unity"
 mkdir mini && (cd mini && unzip -q "$original" AndroidManifest.xml resources.arsc classes.dex && zip -q ../mini.apk ./*)
@@ -49,14 +57,12 @@ echo "4/5 APK"
 cp "$original" junto.apk
 zip -q -d junto.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.MF' classes.dex || true
 (cd novo && zip -q -r ../junto.apk .)
-if [ -n "$traduzido" ]; then
-  mkdir -p trad/assets/bin/Data/Managed/Metadata
-  ln -s "$traduzido/data.unity3d" trad/assets/bin/Data/data.unity3d
-  ln -s "$traduzido/global-metadata.dat" trad/assets/bin/Data/Managed/Metadata/global-metadata.dat
-  # o Unity le o data.unity3d direto do APK: ele precisa ficar sem compressao
-  (cd trad && zip -q -0 ../junto.apk assets/bin/Data/data.unity3d \
-           && zip -q ../junto.apk assets/bin/Data/Managed/Metadata/global-metadata.dat)
-fi
+mkdir -p trad/assets/bin/Data/Managed/Metadata
+ln -s "$traduzido/data.unity3d" trad/assets/bin/Data/data.unity3d
+ln -s "$traduzido/global-metadata.dat" trad/assets/bin/Data/Managed/Metadata/global-metadata.dat
+# o Unity le o data.unity3d direto do APK: ele precisa ficar sem compressao
+(cd trad && zip -q -0 ../junto.apk assets/bin/Data/data.unity3d \
+         && zip -q ../junto.apk assets/bin/Data/Managed/Metadata/global-metadata.dat)
 zipalign -f 4 junto.apk alinhado.apk
 
 echo "5/5 Assinatura"
