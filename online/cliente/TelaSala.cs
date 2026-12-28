@@ -14,7 +14,7 @@ namespace FusionOnline;
 /// </summary>
 public class TelaSala : MonoBehaviour
 {
-    const string ChaveServidor = "online.servidor", ChaveNome = "online.nome";
+    const string ChaveNome = "online.nome";
     static readonly Color Fundo = new(0.17f, 0.11f, 0.06f, 0.96f), Campo = new(0.95f, 0.88f, 0.70f, 1f), Botao = new(0.36f, 0.55f, 0.20f, 1f), Creme = new(0.98f, 0.93f, 0.77f, 1f), Tinta = new(0.2f, 0.12f, 0.05f, 1f);
 
     static TelaSala aberta;
@@ -23,7 +23,7 @@ public class TelaSala : MonoBehaviour
     SalaOnline sala;
     string versao, aviso = "";
     GameObject menu, dentro;
-    TMP_InputField servidor, nome, codigo;
+    TMP_InputField nome, codigo;
     TextMeshProUGUI estado, titulo, lista;
     float proxima;
     // Guardados para poder desligar os eventos: a sala continua viva depois que a janela fecha.
@@ -39,7 +39,7 @@ public class TelaSala : MonoBehaviour
         aberta = null;
     }
 
-    /// <summary>Volta para uma sala com o último servidor e nome usados, sem passar pelos campos.</summary>
+    /// <summary>Volta para uma sala com o último nome usado, sem passar pelos campos.</summary>
     public static void EntrarDireto(SalaOnline sala, string versao, string codigo)
     {
         Abrir(sala, versao);
@@ -48,16 +48,13 @@ public class TelaSala : MonoBehaviour
     }
 
     public static void CopiarConvite(SalaOnline sala) =>
-        GUIUtility.systemCopyBuffer = $"Entra na minha sala do PvZ Fusion!\nCódigo {sala.Codigo}\nServidor {PlayerPrefs.GetString(ChaveServidor, "")}";
+        GUIUtility.systemCopyBuffer = $"Entra na minha sala do PvZ Fusion!\nCódigo {sala.Codigo}";
 
-    /// <summary>Tira o servidor e o código de um convite, ou de um texto que só tenha o endereço.</summary>
-    internal static (string servidor, string codigo) LerConvite(string texto)
+    /// <summary>Tira o código de um convite, ou de um texto que só tenha o código.</summary>
+    internal static string LerConvite(string texto)
     {
-        texto ??= "";
-        var c = Regex.Match(texto, @"C[óo]digo:?\s+([A-Za-z0-9]{4})\b", RegexOptions.IgnoreCase);
-        var s = Regex.Match(texto, @"Servidor:?\s+(\S+)", RegexOptions.IgnoreCase);
-        if (!s.Success) s = Regex.Match(texto, @"((?:wss?://|https?://)?[a-z0-9-]+\.trycloudflare\.com)", RegexOptions.IgnoreCase);
-        return (s.Success ? s.Groups[1].Value : null, c.Success ? c.Groups[1].Value.ToUpperInvariant() : null);
+        var c = Regex.Match(texto ?? "", @"(?:C[óo]digo:?\s+|^\s*)([A-Za-z0-9]{4})\b", RegexOptions.IgnoreCase);
+        return c.Success ? c.Groups[1].Value.ToUpperInvariant() : null;
     }
 
     public static void Abrir(SalaOnline sala, string versao)
@@ -90,12 +87,11 @@ public class TelaSala : MonoBehaviour
         estado = Texto(janela, "", 32f, new Vector2(0f, -365f), new Vector2(1000f, 90f));
 
         menu = Grupo(janela);
-        nome = CampoDeTexto(menu.transform, "Seu nome", 250f, 24, PlayerPrefs.GetString(ChaveNome, "Jogador"));
-        servidor = CampoDeTexto(menu.transform, "Endereço do servidor", 110f, 200, PlayerPrefs.GetString(ChaveServidor, ""));
-        Tocar(menu.transform, "Criar Sala", new Vector2(0f, -30f), new Vector2(700f, 100f), Criar);
-        Tocar(menu.transform, "Colar convite", new Vector2(190f, -170f), new Vector2(320f, 76f), Colar);
-        codigo = CampoDeTexto(menu.transform, "Código da sala", -170f, 4, "", -185f, 330f);
-        Tocar(menu.transform, "Entrar na Sala", new Vector2(0f, -285f), new Vector2(700f, 100f), Entrar);
+        nome = CampoDeTexto(menu.transform, "Seu nome", 215f, 24, PlayerPrefs.GetString(ChaveNome, "Jogador"));
+        Tocar(menu.transform, "Criar Sala", new Vector2(0f, 75f), new Vector2(700f, 100f), Criar);
+        Tocar(menu.transform, "Colar convite", new Vector2(190f, -115f), new Vector2(320f, 76f), Colar);
+        codigo = CampoDeTexto(menu.transform, "Código da sala", -115f, 4, "", -185f, 330f);
+        Tocar(menu.transform, "Entrar na Sala", new Vector2(0f, -240f), new Vector2(700f, 100f), Entrar);
 
         dentro = Grupo(janela);
         titulo = Texto(dentro.transform, "", 110f, new Vector2(0f, 230f), new Vector2(900f, 150f));
@@ -111,30 +107,27 @@ public class TelaSala : MonoBehaviour
     void Criar()
     {
         if (!Guardar()) return;
-        sala.Criar(servidor.text, nome.text, versao);
+        sala.Criar("", nome.text, versao);
     }
 
     void Entrar()
     {
         if (codigo.text.Trim().Length != 4) { aviso = "O código tem 4 letras"; return; }
         if (!Guardar()) return;
-        sala.Entrar(servidor.text, codigo.text, nome.text, versao);
+        sala.Entrar("", codigo.text, nome.text, versao);
     }
 
     void Colar()
     {
-        var (s, c) = LerConvite(GUIUtility.systemCopyBuffer);
-        if (s != null) servidor.text = s;
+        var c = LerConvite(GUIUtility.systemCopyBuffer);
         if (c != null) codigo.text = c;
-        aviso = s == null && c == null ? "Copie primeiro o convite que seu amigo mandou" : "";
+        aviso = c == null ? "Copie primeiro o convite que seu amigo mandou" : "";
     }
 
     bool Guardar()
     {
         if (sala.Estado != EstadoSala.Fora) return false;
-        if (SalaOnline.Endereco(servidor.text) == null) { aviso = "Escreva o endereço do servidor"; return false; }
         aviso = "";
-        PlayerPrefs.SetString(ChaveServidor, servidor.text.Trim());
         PlayerPrefs.SetString(ChaveNome, nome.text.Trim());
         PlayerPrefs.Save();
         return true;

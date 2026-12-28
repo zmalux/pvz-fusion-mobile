@@ -4,6 +4,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { criarServidor } = require('./servidor.js');
+const { avisador } = require('./aviso.js');
 
 const windows = process.platform === 'win32';
 const local = path.join(__dirname, windows ? 'cloudflared.exe' : 'cloudflared');
@@ -39,14 +40,16 @@ function copiar(texto) {
   const porta = await servidor.abrir();
   console.log('Servidor de salas ligado. Abrindo o túnel...');
   let filho, fechando = false, mostrado = '';
+  const avisar = avisador();
   const abrir = () => {
     filho = spawn(programa, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${porta}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const ler = (d) => {
       const achado = /https:\/\/([a-z0-9-]+\.trycloudflare\.com)/.exec(d);
       if (!achado || achado[1] === mostrado || achado[1].startsWith('api.')) return;
       mostrado = achado[1];
+      if (avisar) { console.log(`\n  Endereço de hoje: ${mostrado}\n  Deixe esta janela aberta enquanto jogam.\n`); avisar(mostrado); return; }
       const copiou = copiar(mostrado);
-      console.log(`\n  Endereço do servidor:\n\n      ${mostrado}\n\n  ${copiou ? 'Já está copiado: é só colar para os amigos.' : ''}\n  Ele muda toda vez que esta janela é aberta. Deixe a janela aberta enquanto jogam.\n`);
+      console.log(`\n  Endereço do servidor:\n\n      ${mostrado}\n\n  ${copiou ? 'Já está copiado.' : ''}\n  Falta o arquivo chave.json nesta pasta, então os celulares não vão achar o servidor sozinhos.\n`);
     };
     filho.stdout.on('data', ler); filho.stderr.on('data', ler);
     filho.on('exit', () => { if (!fechando) { console.log('O túnel caiu, abrindo outro em 5 segundos. O endereço vai mudar.'); setTimeout(abrir, 5000); } });

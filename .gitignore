@@ -4,3 +4,4 @@
 *.log
 bin/
 obj/
+chave.json

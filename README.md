@@ -10,17 +10,18 @@
   <img src="https://img.shields.io/badge/Fusion-4.2-F9A825" alt="Fusion 4.2">
   <img src="https://img.shields.io/badge/Android-64_bits-2E7D32" alt="Android 64 bits">
   <img src="https://img.shields.io/badge/idioma-português_(BR)-6D4C41" alt="Em português do Brasil">
+  <img src="https://img.shields.io/badge/multiplayer-código_de_sala-AD1457" alt="Multiplayer por código de sala">
 </p>
 
 ## 📲 Como instalar
 
-1. Toque em **Baixar o APK** e pegue o arquivo `PvZ-Fusion-Mod.apk` (cerca de 640 MB).
+1. Toque em **Baixar o APK** e pegue o arquivo `PvZ-Fusion-Mod.apk` (cerca de 725 MB).
 2. Abra o arquivo. Se o celular pedir, permita instalar apps do navegador.
 3. Abra o jogo.
 
 Não precisa de Melon, de patch nem de computador. Quando o jogo abrir, este aviso aparece no topo da tela por alguns segundos:
 
-> 🌻 **Oi Fusion 0.5.0 • mod ligado**
+> 🌻 **Fusion 1.0.0 • mod ligado**
 
 ## 🛟 Deu algo errado?
 
@@ -51,15 +52,21 @@ Não precisa de Melon, de patch nem de computador. Quando o jogo abrir, este avi
 
 </details>
 
-## 🌱 O que já funciona
+## 🎮 Como jogar com amigos
 
-| Etapa | O que traz | Situação |
-|:-:|---|---|
-| 1 | O jogo abre com o mod carregado | ✅ Testado no celular |
-| 2 | Jogo em português: menus, almanaques, avisos, botões e placas | 🟡 Em teste |
-| 3 | Multiplayer entre celulares Android | 🔨 Próxima |
+1. No menu do jogo, toque na placa **MULTIPLAYER**.
+2. Um de vocês toca em **Criar Sala** e passa o código de 4 letras.
+3. Os outros digitam o código e tocam em **Entrar na Sala**.
 
-A ajuda do editor de fases ainda está em inglês. O multiplayer vai ser só entre celulares Android por enquanto, sem jogar junto com o PC.
+Não precisa de Steam, de computador nem de digitar endereço. O multiplayer é só entre celulares Android, e o servidor de salas precisa estar ligado.
+
+## 🌱 O que vem no jogo
+
+- **Coop**: todo mundo no mesmo gramado, com chat, marcação no mapa e um robô que ajuda a plantar.
+- **Versus**: plantas contra zumbis, com escolha de mapa e neblina.
+- **Heróis**: a coroa deixa você controlar uma planta ou um zumbi. Ande com o direcional da esquerda e use as duas habilidades nos botões da direita. Toque para mirar sozinho, ou segure e arraste até o alvo.
+- **Treino de heróis**: sozinho na sala, no modo Versus.
+- **Tudo em português**: menus, almanaques, avisos, botões, placas e a ajuda do editor de fases.
 
 ## 🔧 Para quem desenvolve
 
@@ -74,6 +81,9 @@ Se algum passo falhar, o jogo continua sem o mod e o motivo fica no log.
 |---|---|
 | [`native/oifusion.c`](native/oifusion.c) | Carregador nativo (ARM64) |
 | [`java/oifusion/Carregador.java`](java/oifusion/Carregador.java) | Liga o carregador e mostra o aviso |
+| [`native/motor.c`](native/motor.c) e [`motor/`](motor) | Ligam o .NET dentro do jogo e carregam o mod |
+| [`online/cliente`](online/cliente) | Salas por código, no lugar da Steam |
+| [`online/servidor`](online/servidor) | Servidor de salas em Node.js, com túnel (`iniciar.bat`) |
 | [`traducao/textos.jsonl`](traducao/textos.jsonl) | Os textos: chinês, inglês e português |
 | [`traducao/gravar.py`](traducao/gravar.py) | Grava textos e imagens em português nos arquivos do jogo |
 | [`montar.sh`](montar.sh) | Compila, coloca no APK, alinha e assina |
@@ -99,6 +109,8 @@ O APK de base e a chave vêm do [Pvz-Fusion-Translation-Lite](https://github.com
 ## 💛 Créditos
 
 - **PvZ Fusion**: LanPiaoPiaoFly e equipe.
+- **Mod de PC**: PvZ Fuzion Multiplayer 0.5.13, que serviu de base para esta versão de celular.
 - **Tradução para o português**: EduardoSA8006, Bioxcis, NickZin006, Prats, Shel e Dgamer15, do [PVZF-Translation](https://github.com/Teyliu/PVZF-Translation) (licença [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). Os textos foram adaptados, e o que faltava para a 4.2 foi traduzido por IA. A pasta `traducao/` segue a mesma licença.
 - **APK de base em inglês**: [Tproplay](https://github.com/Tproplay/Pvz-Fusion-Translation-Lite).
+- **Bibliotecas**: [.NET](https://github.com/dotnet/runtime) (MIT), [Il2CppInterop](https://github.com/BepInEx/Il2CppInterop) (LGPL-3.0), [HarmonyX](https://github.com/BepInEx/HarmonyX) e [MonoMod](https://github.com/MonoMod/MonoMod) (MIT) e [ws](https://github.com/websockets/ws) (MIT).
 - **Plants vs. Zombies** é uma marca da Electronic Arts / PopCap. Este é um projeto de fãs, gratuito e sem ligação com elas.

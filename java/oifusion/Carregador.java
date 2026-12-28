@@ -27,7 +27,7 @@ import java.util.zip.ZipInputStream;
  * tela existir (mostrar). Nenhuma falha daqui pode impedir o jogo de abrir.
  */
 public final class Carregador implements Runnable {
-    private static final String VERSAO = "0.6.0";
+    private static final String VERSAO = "1.0.0";
     private static final int INTERVALO = 250;
     private static final int TEMPO_NA_TELA = 6000;
     // Os mesmos numeros de oifusion.c.
@@ -96,6 +96,7 @@ public final class Carregador implements Runnable {
                 File obra = new File(casa, "dlls-obra");
                 extrair(app, obra);
                 if (!obra.renameTo(dlls)) throw new IOException("nao renomeei " + obra);
+                new File(casa, "dados/ligando").delete(); // quedas da versao anterior nao contam para esta
                 registra("Arquivos do mod copiados em " + (System.currentTimeMillis() - inicio) + " ms.");
             }
             File dados = new File(casa, "dados");

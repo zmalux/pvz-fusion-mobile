@@ -46,7 +46,11 @@ int motor_liga(const char *dlls, const char *nativas, const char *dados, const c
     setenv("HOME", dados, 0);
     setenv("TMPDIR", dados, 0);
 
-    void *clr = dlopen("libcoreclr.so", RTLD_NOW | RTLD_GLOBAL);
+    // O .NET procura a System.Private.CoreLib.dll e a libclrjit.so na pasta de onde a libcoreclr.so foi aberta.
+    // A pasta nativa do APK so aceita .so, entao as duas .so vao junto com as DLLs.
+    char caminho[640];
+    snprintf(caminho, sizeof caminho, "%s/libcoreclr.so", dlls);
+    void *clr = dlopen(caminho, RTLD_NOW | RTLD_GLOBAL);
     if (!clr) { escreve("Nao abri o .NET: %s", dlerror()); return 1; }
     InicializaFn inicializa = (InicializaFn)dlsym(clr, "coreclr_initialize");
     DelegadoFn delegado = (DelegadoFn)dlsym(clr, "coreclr_create_delegate");

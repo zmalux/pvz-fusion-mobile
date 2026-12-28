@@ -65,6 +65,7 @@ public sealed class SalaOnline
     /// <summary>Exceção em quem ouve os eventos. Uma mensagem ruim não derruba as próximas.</summary>
     public event Action<Exception> Falha;
 
+    /// <param name="servidor">Vazio: acha o endereço sozinho (AchaServidor).</param>
     public void Criar(string servidor, string nome, string versao, int max = 12) =>
         Abrir(servidor, new { t = "criar", nome, versao, max });
 
@@ -129,8 +130,9 @@ public sealed class SalaOnline
     void Abrir(string servidor, object pedido)
     {
         Sair();
-        var uri = Endereco(servidor);
-        if (uri == null) { Erro?.Invoke("Endereço do servidor inválido"); return; }
+        bool sozinho = string.IsNullOrWhiteSpace(servidor);
+        var uri = sozinho ? null : Endereco(servidor);
+        if (uri == null && !sozinho) { Erro?.Invoke("Endereço do servidor inválido"); return; }
         Mudar(EstadoSala.Conectando);
         sessao = new Sessao(this, uri, JsonSerializer.Serialize(pedido));
         sessao.Comecar();
@@ -215,7 +217,8 @@ public sealed class SalaOnline
     sealed class Sessao
     {
         readonly SalaOnline dono;
-        readonly Uri uri;
+        readonly bool sozinho; // sem endereço fixo: procura antes de cada conexão, porque o túnel pode ter mudado
+        Uri uri;
         readonly string primeiro;
         readonly CancellationTokenSource fim = new();
         readonly ConcurrentQueue<(byte cab, byte[] dados, string texto)> saida = new();
@@ -229,7 +232,7 @@ public sealed class SalaOnline
         long ultimaChegada;
         int meuPing;
 
-        public Sessao(SalaOnline d, Uri u, string p) { dono = d; uri = u; primeiro = p; }
+        public Sessao(SalaOnline d, Uri u, string p) { dono = d; uri = u; sozinho = u == null; primeiro = p; }
 
         public void Comecar() => Task.Run(Rodar);
         public void Controle(object o) { saida.Enqueue((0, null, JsonSerializer.Serialize(o))); temSaida.Release(); }
@@ -266,7 +269,9 @@ public sealed class SalaOnline
                         using (var prazo = CancellationTokenSource.CreateLinkedTokenSource(fim.Token))
                         {
                             // Hospedagem gratuita que dorme pode levar cerca de 1 minuto para acordar.
-                            prazo.CancelAfter(primeiraVez ? 75_000 : 8_000);
+                            prazo.CancelAfter(primeiraVez ? (sozinho ? 20_000 : 75_000) : 10_000);
+                            if (sozinho) uri = await AchaServidor.Achar(prazo.Token).ConfigureAwait(false) ?? uri;
+                            if (uri == null) throw new IOException("sem servidor");
                             await ws.Conectar(uri, prazo.Token).ConfigureAwait(false);
                         }
                         entrou = await Conversar(ws, volta ?? primeiro).ConfigureAwait(false);
@@ -275,7 +280,7 @@ public sealed class SalaOnline
 
                     if (despedindo) return;
                     if (recusa != null) { Fim(recusa); return; }
-                    if (volta == null) { Fim("Não consegui falar com o servidor"); return; }
+                    if (volta == null) { Fim(sozinho ? "O servidor está desligado, ou o celular está sem internet" : "Não consegui falar com o servidor"); return; }
                     if (entrou) { foraDesde.Restart(); espera = 300; Chegou.Enqueue(() => dono.Mudar(EstadoSala.Reconectando)); }
                     else if (foraDesde.Elapsed > DesisteDeVoltar) { Fim("A conexão caiu e não voltou"); return; }
                     await Task.Delay(espera, fim.Token).ConfigureAwait(false);

@@ -22,7 +22,7 @@ mkdir -p novo/lib/arm64-v8a
   -Wl,-z,max-page-size=16384 -Wl,--build-id=none \
   "$raiz"/native/{oifusion,motor,gancho}.c -o novo/lib/arm64-v8a/liboifusion.so -llog -ldl
 
-cp "$net"/lib{coreclr,clrjit,System.Native,System.Globalization.Native,System.IO.Compression.Native,System.Security.Cryptography.Native.Android}.so novo/lib/arm64-v8a/
+cp "$net"/lib{System.Native,System.Globalization.Native,System.IO.Compression.Native,System.Security.Cryptography.Native.Android}.so novo/lib/arm64-v8a/
 
 echo "2/5 Classes Java"
 javac -nowarn -source 8 -target 8 -cp "$ANDROID_JAR" -d classes "$raiz"/java/oifusion/*.java 2> javac.txt \
@@ -31,7 +31,8 @@ dalvik-exchange --dex --min-sdk-version=22 --output="$obra/novo/classes2.dex" cl
 cp "$net/libSystem.Security.Cryptography.Native.Android.dex" novo/classes3.dex
 mkdir -p novo/assets/fusion
 (cd "$dlls" && zip -q -9 "$obra/novo/assets/fusion/dlls.zip" ./*.dll)
-{ sha256sum novo/assets/fusion/dlls.zip | cut -c1-16; ls "$dlls"/*.dll | wc -l; } > novo/assets/fusion/id.txt
+zip -q -9 -j novo/assets/fusion/dlls.zip "$net"/lib{coreclr,clrjit}.so
+{ sha256sum novo/assets/fusion/dlls.zip | cut -c1-16; unzip -Z1 novo/assets/fusion/dlls.zip | wc -l; } > novo/assets/fusion/id.txt
 
 echo "3/5 Ligacao na tela do Unity"
 mkdir mini && (cd mini && unzip -q "$original" AndroidManifest.xml resources.arsc classes.dex && zip -q ../mini.apk ./*)
@@ -54,6 +55,10 @@ java -jar "$APKTOOL" b -q -o ligado.apk fonte
 unzip -q -o ligado.apk classes.dex -d novo
 
 echo "4/5 APK"
+# O Unity so troca a copia dos textos do codigo (global-metadata.dat) que guarda no celular quando este numero muda.
+mkdir -p novo/assets/bin/Data
+m=$(sha256sum "$traduzido/global-metadata.dat")
+printf %s "${m:0:8}-${m:8:4}-4${m:13:3}-8${m:17:3}-${m:20:12}" > novo/assets/bin/Data/unity_app_guid
 cp "$original" junto.apk
 zip -q -d junto.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.MF' classes.dex || true
 (cd novo && zip -q -r ../junto.apk .)
