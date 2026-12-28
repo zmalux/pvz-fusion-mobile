@@ -1,9 +1,9 @@
-// Carregador leve do Oi Fusion (Etapa 1).
+// Carregador do Oi Fusion.
 //
-// Nao altera codigo executavel do jogo nem traz outra maquina virtual. Faz so duas
-// trocas de ponteiro em memoria de dados:
+// Faz duas trocas de ponteiro em memoria de dados:
 //   1. o "dlsym" que o libunity.so importa, para saber quando o il2cpp ficou pronto;
-//   2. o ponteiro de GameAPP.Update, para contar os quadros do jogo.
+//   2. o ponteiro de GameAPP.Update, para rodar na thread do jogo.
+// No primeiro quadro em que os arquivos do mod estao prontos, liga o motor (motor.c).
 // Se qualquer passo falhar, o jogo continua como se o mod nao existisse.
 #include <android/log.h>
 #include <dlfcn.h>
@@ -13,26 +13,23 @@
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 
+#include "motor.h"
+
 #define EXPORTA __attribute__((visibility("default")))
 
-enum { ESPERANDO = 0, IL2CPP_PRONTO = 1, FALHOU = -1 };
+enum { ESPERANDO = 0, IL2CPP_PRONTO = 1, MOD_LIGADO = 2, FALHOU = -1, MOD_FALHOU = -2 };
 
 static FILE *g_log;
 static _Atomic int g_estado = ESPERANDO;
 static _Atomic int g_quadros;
 
-static void escreve(const char *formato, ...) __attribute__((format(printf, 1, 2)));
-static void escreve(const char *formato, ...) {
-    char texto[512];
-    va_list args;
-    va_start(args, formato);
-    vsnprintf(texto, sizeof texto, formato, args);
-    va_end(args);
+static void grava(const char *texto) {
     __android_log_write(ANDROID_LOG_INFO, "OiFusion", texto);
     if (!g_log) return;
     struct timespec agora;
@@ -42,6 +39,74 @@ static void escreve(const char *formato, ...) {
     fprintf(g_log, "[%02d:%02d:%02d.%03ld] %s\n", hora.tm_hour, hora.tm_min, hora.tm_sec,
             agora.tv_nsec / 1000000, texto);
     fflush(g_log);
+}
+
+void escreve(const char *formato, ...) {
+    char texto[512];
+    va_list args;
+    va_start(args, formato);
+    vsnprintf(texto, sizeof texto, formato, args);
+    va_end(args);
+    grava(texto);
+}
+
+// O registro do mod em C#. Sem limite de tamanho, para um erro sair inteiro.
+EXPORTA void oi_registra(const char *texto) { grava(texto); }
+
+// ---------------------------------------------------------------- motor
+
+static _Atomic int g_arquivos_prontos;
+static char g_dlls[512], g_nativas[512], g_dados[512], g_marca[600];
+static int g_tentativa;
+
+static double agora_s(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+// A marca diz quantas vezes seguidas o jogo fechou enquanto o mod ligava.
+static int le_marca(void) {
+    int n = 0;
+    FILE *f = fopen(g_marca, "re");
+    if (f) { if (fscanf(f, "%d", &n) != 1) n = 0; fclose(f); }
+    return n;
+}
+
+static void poe_marca(int n) {
+    FILE *f = fopen(g_marca, "we");
+    if (f) { fprintf(f, "%d", n); fflush(f); fsync(fileno(f)); fclose(f); }
+}
+
+// Depois destes quadros o mod e considerado estavel e a marca sai.
+enum { QUADROS_ATE_ESTAVEL = 600 };
+static int g_ligado_no_quadro;
+
+static void liga_mod(int quadro) {
+    g_tentativa = le_marca();
+    if (g_tentativa >= 2) {
+        escreve("O mod fechou o jogo nas duas ultimas vezes. Desta vez o jogo abre sem ele.");
+        unlink(g_marca);
+        atomic_store(&g_estado, MOD_FALHOU);
+        return;
+    }
+    poe_marca(g_tentativa + 1);
+    if (g_tentativa) {
+        // Na segunda tentativa, o caminho mais conservador: nada pre-compilado e memoria de codigo dupla.
+        escreve("Segunda tentativa, no modo seguro (demora mais para abrir).");
+        setenv("DOTNET_ReadyToRun", "0", 1);
+        setenv("DOTNET_EnableWriteXorExecute", "1", 1);
+    }
+    double inicio = agora_s();
+    int r = motor_liga(g_dlls, g_nativas, g_dados, "Motor", "Fusion.Ligacao");
+    escreve("Motor: resultado %d em %.1f s", r, agora_s() - inicio);
+    if (r != 0) {
+        unlink(g_marca); // falhou sem derrubar o jogo
+        atomic_store(&g_estado, MOD_FALHOU);
+        return;
+    }
+    g_ligado_no_quadro = quadro;
+    atomic_store(&g_estado, MOD_LIGADO);
 }
 
 // ---------------------------------------------------------------- il2cpp
@@ -56,8 +121,16 @@ typedef void (*UpdateFn)(void *self, const MethodInfo *metodo);
 static UpdateFn g_update_original;
 
 static void update_do_mod(void *self, const MethodInfo *metodo) {
-    if (atomic_fetch_add_explicit(&g_quadros, 1, memory_order_relaxed) == 0)
-        escreve("Primeiro quadro: o jogo esta rodando com o mod. Etapa 1 OK!");
+    int quadro = atomic_fetch_add_explicit(&g_quadros, 1, memory_order_relaxed);
+    if (quadro == 0) escreve("Primeiro quadro do jogo.");
+    int estado = atomic_load_explicit(&g_estado, memory_order_relaxed);
+    if (estado == IL2CPP_PRONTO && atomic_load(&g_arquivos_prontos)) {
+        liga_mod(quadro);
+    } else if (estado == MOD_LIGADO && g_ligado_no_quadro && quadro - g_ligado_no_quadro > QUADROS_ATE_ESTAVEL) {
+        g_ligado_no_quadro = 0;
+        unlink(g_marca);
+        escreve("O mod esta estavel.");
+    }
     g_update_original(self, metodo);
 }
 
@@ -192,8 +265,7 @@ EXPORTA jboolean Java_oifusion_Carregador_iniciar(JNIEnv *env, jclass classe, js
         g_log = fopen(caminho, "we");
         (*env)->ReleaseStringUTFChars(env, arquivo, caminho);
     }
-    escreve("Oi Fusion " VERSAO " - Etapa 1");
-    escreve("oi! O mod carregou.");
+    escreve("Oi Fusion " VERSAO);
 
     // O Unity abre esta mesma biblioteca logo depois e recebe a copia ja preparada.
     if (!dlopen("libunity.so", RTLD_NOW)) {
@@ -220,4 +292,25 @@ EXPORTA jint Java_oifusion_Carregador_estado(JNIEnv *env, jclass classe) {
 EXPORTA jint Java_oifusion_Carregador_quadros(JNIEnv *env, jclass classe) {
     (void)env; (void)classe;
     return atomic_load(&g_quadros);
+}
+
+// Os arquivos do mod ja estao no lugar: o proximo quadro do jogo liga o motor.
+EXPORTA void Java_oifusion_Carregador_arquivosProntos(JNIEnv *env, jclass classe, jstring dlls, jstring nativas, jstring dados) {
+    (void)classe;
+    const jstring de[] = { dlls, nativas, dados };
+    char *para[] = { g_dlls, g_nativas, g_dados };
+    for (int i = 0; i < 3; i++) {
+        const char *c = (*env)->GetStringUTFChars(env, de[i], NULL);
+        if (!c) return;
+        snprintf(para[i], sizeof g_dlls, "%s", c);
+        (*env)->ReleaseStringUTFChars(env, de[i], c);
+    }
+    snprintf(g_marca, sizeof g_marca, "%s/ligando", g_dados);
+    atomic_store(&g_arquivos_prontos, 1);
+}
+
+EXPORTA void Java_oifusion_Carregador_registra(JNIEnv *env, jclass classe, jstring texto) {
+    (void)classe;
+    const char *c = (*env)->GetStringUTFChars(env, texto, NULL);
+    if (c) { grava(c); (*env)->ReleaseStringUTFChars(env, texto, c); }
 }

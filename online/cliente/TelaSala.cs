@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -30,6 +31,35 @@ public class TelaSala : MonoBehaviour
 
     public TelaSala(IntPtr ptr) : base(ptr) { }
 
+    public static bool Aberta => aberta != null;
+
+    public static void Fechar()
+    {
+        if (aberta != null) Destroy(aberta.gameObject);
+        aberta = null;
+    }
+
+    /// <summary>Volta para uma sala com o último servidor e nome usados, sem passar pelos campos.</summary>
+    public static void EntrarDireto(SalaOnline sala, string versao, string codigo)
+    {
+        Abrir(sala, versao);
+        aberta.codigo.text = codigo;
+        aberta.Entrar();
+    }
+
+    public static void CopiarConvite(SalaOnline sala) =>
+        GUIUtility.systemCopyBuffer = $"Entra na minha sala do PvZ Fusion!\nCódigo {sala.Codigo}\nServidor {PlayerPrefs.GetString(ChaveServidor, "")}";
+
+    /// <summary>Tira o servidor e o código de um convite, ou de um texto que só tenha o endereço.</summary>
+    internal static (string servidor, string codigo) LerConvite(string texto)
+    {
+        texto ??= "";
+        var c = Regex.Match(texto, @"C[óo]digo:?\s+([A-Za-z0-9]{4})\b", RegexOptions.IgnoreCase);
+        var s = Regex.Match(texto, @"Servidor:?\s+(\S+)", RegexOptions.IgnoreCase);
+        if (!s.Success) s = Regex.Match(texto, @"((?:wss?://|https?://)?[a-z0-9-]+\.trycloudflare\.com)", RegexOptions.IgnoreCase);
+        return (s.Success ? s.Groups[1].Value : null, c.Success ? c.Groups[1].Value.ToUpperInvariant() : null);
+    }
+
     public static void Abrir(SalaOnline sala, string versao)
     {
         if (aberta != null) return;
@@ -45,7 +75,7 @@ public class TelaSala : MonoBehaviour
         sala = s; versao = v;
         var tela = gameObject.AddComponent<Canvas>();
         tela.renderMode = RenderMode.ScreenSpaceOverlay;
-        tela.sortingOrder = 30000;
+        tela.sortingOrder = 30010;
         var escala = gameObject.AddComponent<CanvasScaler>();
         escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         escala.referenceResolution = new Vector2(1920f, 1080f);
@@ -56,20 +86,21 @@ public class TelaSala : MonoBehaviour
         escuro.rectTransform.anchorMin = Vector2.zero; escuro.rectTransform.anchorMax = Vector2.one;
         var janela = Caixa(transform, Vector2.zero, new Vector2(1100f, 860f), Fundo).transform;
         Texto(janela, "MULTIPLAYER", 58f, new Vector2(0f, 365f), new Vector2(800f, 80f));
-        Tocar(janela, "X", new Vector2(480f, 365f), new Vector2(90f, 90f), Fechar);
+        Tocar(janela, "X", new Vector2(480f, 365f), new Vector2(90f, 90f), () => { if (sala.Estado == EstadoSala.Conectando) sala.Sair(); Fechar(); });
         estado = Texto(janela, "", 32f, new Vector2(0f, -365f), new Vector2(1000f, 90f));
 
         menu = Grupo(janela);
         nome = CampoDeTexto(menu.transform, "Seu nome", 250f, 24, PlayerPrefs.GetString(ChaveNome, "Jogador"));
         servidor = CampoDeTexto(menu.transform, "Endereço do servidor", 110f, 200, PlayerPrefs.GetString(ChaveServidor, ""));
         Tocar(menu.transform, "Criar Sala", new Vector2(0f, -30f), new Vector2(700f, 100f), Criar);
-        codigo = CampoDeTexto(menu.transform, "Código da sala", -170f, 4, "");
+        Tocar(menu.transform, "Colar convite", new Vector2(190f, -170f), new Vector2(320f, 76f), Colar);
+        codigo = CampoDeTexto(menu.transform, "Código da sala", -170f, 4, "", -185f, 330f);
         Tocar(menu.transform, "Entrar na Sala", new Vector2(0f, -285f), new Vector2(700f, 100f), Entrar);
 
         dentro = Grupo(janela);
         titulo = Texto(dentro.transform, "", 110f, new Vector2(0f, 230f), new Vector2(900f, 150f));
         lista = Texto(dentro.transform, "", 38f, new Vector2(0f, -10f), new Vector2(900f, 330f));
-        Tocar(dentro.transform, "Copiar código", new Vector2(-240f, -265f), new Vector2(440f, 100f), () => { GUIUtility.systemCopyBuffer = sala.Codigo; aviso = "Código copiado"; });
+        Tocar(dentro.transform, "Copiar convite", new Vector2(-240f, -265f), new Vector2(440f, 100f), () => { CopiarConvite(sala); aviso = "Convite copiado: cole na conversa com seu amigo"; });
         Tocar(dentro.transform, "Sair da sala", new Vector2(240f, -265f), new Vector2(440f, 100f), () => { aviso = ""; sala.Sair(); });
 
         aoErrar = m => aviso = m;
@@ -88,6 +119,14 @@ public class TelaSala : MonoBehaviour
         if (codigo.text.Trim().Length != 4) { aviso = "O código tem 4 letras"; return; }
         if (!Guardar()) return;
         sala.Entrar(servidor.text, codigo.text, nome.text, versao);
+    }
+
+    void Colar()
+    {
+        var (s, c) = LerConvite(GUIUtility.systemCopyBuffer);
+        if (s != null) servidor.text = s;
+        if (c != null) codigo.text = c;
+        aviso = s == null && c == null ? "Copie primeiro o convite que seu amigo mandou" : "";
     }
 
     bool Guardar()
@@ -114,8 +153,6 @@ public class TelaSala : MonoBehaviour
         if (sala != null) sala.Erro -= aoErrar;
         aberta = null;
     }
-
-    void Fechar() => Destroy(gameObject);
 
     void Atualizar()
     {
@@ -193,15 +230,15 @@ public class TelaSala : MonoBehaviour
         Texto(c.transform, texto, 42f, Vector2.zero, tam);
     }
 
-    static TMP_InputField CampoDeTexto(Transform pai, string rotulo, float y, int limite, string valor)
+    internal static TMP_InputField CampoDeTexto(Transform pai, string rotulo, float y, int limite, string valor, float x = 0f, float largura = 700f)
     {
-        Texto(pai, rotulo, 30f, new Vector2(0f, y + 62f), new Vector2(700f, 44f));
-        var c = Caixa(pai, new Vector2(0f, y), new Vector2(700f, 76f), Campo);
+        if (rotulo != "") Texto(pai, rotulo, 30f, new Vector2(x, y + 62f), new Vector2(largura, 44f));
+        var c = Caixa(pai, new Vector2(x, y), new Vector2(largura, 76f), Campo);
         var area = new GameObject("area").AddComponent<RectTransform>();
         area.SetParent(c.transform, false);
-        area.sizeDelta = new Vector2(660f, 70f);
+        area.sizeDelta = new Vector2(largura - 40f, 70f);
         area.gameObject.AddComponent<RectMask2D>();
-        var t = Texto(area, "", 40f, Vector2.zero, new Vector2(660f, 70f));
+        var t = Texto(area, "", 40f, Vector2.zero, new Vector2(largura - 40f, 70f));
         t.color = Tinta;
         t.enableWordWrapping = false;
 

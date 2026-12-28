@@ -40,6 +40,9 @@ int motor_liga(const char *dlls, const char *nativas, const char *dados, const c
     setenv("DOTNET_EnableDiagnostics", "0", 1); // nada de porta de depuracao aberta no celular
     setenv("DOTNET_gcServer", "0", 1);
     setenv("DOTNET_gcConcurrent", "0", 1);
+    setenv("DOTNET_GCRegionRange", "0x400000000", 1); // 16 GB de enderecos: o padrao, 256 GB, pode nao caber no celular
+    setenv("DOTNET_TieredPGO", "0", 1);              // medir cada metodo dobrava o tempo de abrir
+    setenv("DOTNET_EnableWriteXorExecute", "0", 0);  // memoria de JIT comum, que o Android libera para apps
     setenv("HOME", dados, 0);
     setenv("TMPDIR", dados, 0);
 
