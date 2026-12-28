@@ -77,6 +77,11 @@ public static class Teste
         noHost.Clear(); ana.EnviarAoHost(BitConverter.GetBytes(43));
         Confere("conversa continua depois da volta", Ate(() => noHost.Count == 1) && noHost[0].n == 43);
 
+        vivas.Remove(ana); voltou = false; naAna.Clear(); // jogo minimizado: a rede segue, mas ninguém chama Tick
+        for (int i = 0; i < 60; i++) { for (int j = 0; j < 150; j++) host.EnviarATodos(BitConverter.GetBytes(j)); Ate(() => false, 25); }
+        Ate(() => false, 500); vivas.Add(ana);
+        Confere("minimizado não acumula partida velha", Ate(() => voltou && ana.Estado == EstadoSala.NaSala) && naAna.Count < 9000);
+
         host.PassarDono(bia.Eu);
         Confere("passar a sala", Ate(() => bia.SouHost && !host.SouHost && ana.Dono == bia.Eu));
         bool? porEscolha = null; bia.JogadorSaiu += (j, e) => porEscolha = e;

@@ -35,6 +35,7 @@ public sealed class SalaOnline
     const byte Descartavel = 0x80;
     const int MaxQuadro = 200 * 1024;          // o servidor aceita até 256 KB
     const int FilaDescartavel = 48 * 1024;     // rede lenta: posições novas nem entram na fila
+    const int MaxParadas = 5000;               // mensagens esperando o Tick; passa disso com o jogo minimizado
     const int EsperaEntreEnvios = 20;          // ms; junta as mensagens do mesmo quadro
     static readonly TimeSpan DesisteDeVoltar = TimeSpan.FromSeconds(28); // o servidor guarda por 30 s
     static readonly TimeSpan Silencio = TimeSpan.FromSeconds(8);
@@ -383,6 +384,8 @@ public sealed class SalaOnline
                 case "sala":
                     volta = JsonSerializer.Serialize(new { t = "voltar", codigo = d.GetProperty("codigo").GetString(), ficha = d.GetProperty("ficha").GetString() });
                     entrou[0] = true;
+                    // O retrato da sala substitui tudo que ainda não foi lido de antes da queda.
+                    if (d.GetProperty("voltou").GetBoolean()) Chegou.Clear();
                     break;
                 case "pong":
                     meuPing = (int)Math.Max(1, Environment.TickCount64 - d.GetProperty("n").GetInt64());
@@ -394,6 +397,8 @@ public sealed class SalaOnline
 
         void LerDados(MemoryStream m)
         {
+            // Jogo parado: em vez de guardar minutos de partida velha, cai e volta pedindo o estado atual.
+            if (Chegou.Count > MaxParadas) throw new IOException("mensagens demais sem ler");
             m.Position = 0;
             using var r = new BinaryReader(m, System.Text.Encoding.UTF8, leaveOpen: true);
             byte de = r.ReadByte();
