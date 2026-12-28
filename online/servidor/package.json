@@ -1,0 +1,10 @@
+{
+  "name": "salas-fusion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Salas por código e relay para o multiplayer do Fusion no celular",
+  "main": "servidor.js",
+  "scripts": { "start": "node servidor.js", "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.23.4" }
+}
