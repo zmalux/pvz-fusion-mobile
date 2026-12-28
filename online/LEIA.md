@@ -25,4 +25,4 @@ O servidor e o cliente passaram nos testes acima. O cliente também passou no .N
 
 `wss://` (o túnel da Cloudflare) usa a criptografia do Android, que só funciona depois que o Java carrega `libSystem.Security.Cryptography.Native.Android.so`. Sem isso o processo fecha. O carregador do APK precisa fazer essa carga antes de ligar o .NET.
 
-O .NET 11 emulado só ficou estável com `DOTNET_EnableArm64Rcpc2=0` (9 de 9 execuções certas; sem isso, 13 de 14 fecharam no meio, com `NullReferenceException` ou falha de memória dentro do runtime). Não dá para saber daqui se o defeito é do emulador (qemu 8.2.2) ou do runtime. O carregador deve ligar essa variável antes de `coreclr_initialize`: o custo é desprezível e evita o problema nos dois casos.
+O .NET 11 emulado só ficou estável com `DOTNET_EnableArm64Rcpc2=0` (9 de 9 execuções certas; sem isso, 19 de 20 fecharam no meio, com `NullReferenceException` ou falha de memória dentro do runtime). Não dá para saber daqui se o defeito é do emulador (qemu 8.2.2) ou do runtime. O carregador deve ligar essa variável antes de `coreclr_initialize`: o custo é desprezível e evita o problema nos dois casos.
