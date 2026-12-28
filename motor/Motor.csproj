@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Motor</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Pontes geradas do jogo e bibliotecas do Il2CppInterop. Ver LEIA.md. -->
+    <Pontes Condition="'$(Pontes)' == ''">/tmp/net/interop</Pontes>
+    <Interop Condition="'$(Interop)' == ''">/tmp/net/lemon/bin/Il2CppInterop.HarmonySupport/net8.0</Interop>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="*.cs;BepInEx/*.cs" /></ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(Pontes)/*.dll" Private="false" />
+    <Reference Include="$(Interop)/Il2CppInterop.*.dll;$(Interop)/0Harmony.dll" Private="false" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+</Project>

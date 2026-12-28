@@ -1,0 +1,1 @@
+timeout ${T:-100} qemu-aarch64-static -L /tmp/termux/root -E DLL=${1:-prova} -E TIPO=${2:-Prova} -E OI_REGISTRO=$3 -E LD_LIBRARY_PATH=/data/q:/data/clr:/data/g -E ANDROID_DATA=/data -E ANDROID_ROOT=/system /tmp/termux/root/data/q/main 2>&1

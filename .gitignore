@@ -2,3 +2,5 @@
 *.idsig
 *.keystore
 *.log
+bin/
+obj/

@@ -1,0 +1,73 @@
+diff --git a/Il2CppInterop.Common/Il2CppInterop.Common.csproj b/Il2CppInterop.Common/Il2CppInterop.Common.csproj
+index c3c7b44..ab4a57a 100644
+--- a/Il2CppInterop.Common/Il2CppInterop.Common.csproj
++++ b/Il2CppInterop.Common/Il2CppInterop.Common.csproj
+@@ -1,14 +1,14 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>netstandard2.0</TargetFramework>
++    <TargetFramework>net6.0</TargetFramework>
+     <Authors>BepInEx, knah et al.</Authors>
+     <Description>Common API for Il2CppInterop packages</Description>
+     <RootNamespace>Il2CppInterop.Common</RootNamespace>
+   </PropertyGroup>
+ 
+   <ItemGroup>
+-    <PackageReference Include="Disarm" Version="2022.1.0-master.57" />
++    <Reference Include="Disarm"><HintPath>/tmp/net/libs/Disarm.dll</HintPath></Reference>
+     <PackageReference Include="Iced" Version="1.17.0" />
+     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="6.0.1" />
+     <PackageReference Include="System.Net.Http" Version="4.3.4" />
+diff --git a/Il2CppInterop.HarmonySupport/Il2CppInterop.HarmonySupport.csproj b/Il2CppInterop.HarmonySupport/Il2CppInterop.HarmonySupport.csproj
+index fe272f4..f1d533d 100644
+--- a/Il2CppInterop.HarmonySupport/Il2CppInterop.HarmonySupport.csproj
++++ b/Il2CppInterop.HarmonySupport/Il2CppInterop.HarmonySupport.csproj
+@@ -2,12 +2,12 @@
+ 
+   <PropertyGroup>
+     <Description>Module to allow using Harmony with Il2CppInterop assemblies</Description>
+-    <TargetFramework>net6.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <RootNamespace>Il2CppInterop.HarmonySupport</RootNamespace>
+   </PropertyGroup>
+ 
+   <ItemGroup>
+-    <ProjectReference Include="..\..\HarmonyX\Harmony\Harmony.csproj" />
++    <Reference Include="0Harmony"><HintPath>/tmp/net/libs/0Harmony.dll</HintPath></Reference><Reference Include="Mono.Cecil"><HintPath>/tmp/net/libs/Mono.Cecil.dll</HintPath></Reference><Reference Include="MonoMod.Core"><HintPath>/tmp/net/libs/MonoMod.Core.dll</HintPath></Reference><Reference Include="MonoMod.RuntimeDetour"><HintPath>/tmp/net/libs/MonoMod.RuntimeDetour.dll</HintPath></Reference>
+     <ProjectReference Include="..\Il2CppInterop.Runtime\Il2CppInterop.Runtime.csproj" />
+   </ItemGroup>
+ 
+@@ -17,7 +17,7 @@
+       <HintPath>..\Il2CppInterop.Runtime\Libs\Il2Cppmscorlib.dll</HintPath>
+     </Reference>
+     <Reference Include="MonoMod.Utils">
+-      <HintPath>..\..\MonoMod\artifacts\bin\MonoMod.Utils\$(Configuration.ToLower())_net6.0\MonoMod.Utils.dll</HintPath>
++      <HintPath>/tmp/net/libs/MonoMod.Utils.dll</HintPath>
+     </Reference>
+   </ItemGroup>
+ 
+diff --git a/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs b/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs
+index fbdd097..b59ff3a 100644
+--- a/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs
++++ b/Il2CppInterop.Runtime/Injection/InjectorHelpers.cs
+@@ -72,13 +72,16 @@ namespace Il2CppInterop.Runtime.Injection
+         internal static void Setup()
+         {
+             if (InjectedAssembly == null) CreateInjectedAssembly();
+-            ScriptingMethodInvokeHook.ApplyHook();
++            // Fusion: o libunity do jogo nao tem o simbolo que este gancho procura e ele acertaria outro lugar.
++            // ScriptingMethodInvokeHook.ApplyHook();
+             if (Il2CppInteropRuntime.Instance.UnityVersion.Major >= 6000)
+                 GenericMethodGetMethodHook_Unity6.ApplyHook();
+             else
+                 GenericMethodGetMethodHook.ApplyHook();
+-            GetTypeInfoFromTypeDefinitionIndexHook.ApplyHook();
+-            GetFieldDefaultValueHook.ApplyHook();
++            // Fusion: neste il2cpp (Master, metadados 31) a busca destes dois cai em outras funcoes. O primeiro nao faz falta,
++            // porque Class::FromIl2CppType ja resolve as classes novas; o segundo so serve para criar enums.
++            // GetTypeInfoFromTypeDefinitionIndexHook.ApplyHook();
++            // GetFieldDefaultValueHook.ApplyHook();
+             ClassInit ??= FindClassInit();
+             FromIl2CppTypeHook.ApplyHook();
+             FromNameHook.ApplyHook();
