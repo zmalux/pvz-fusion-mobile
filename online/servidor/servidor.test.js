@@ -6,7 +6,7 @@ const { criarServidor } = require('./servidor.js');
 
 async function montar(t, opcoes) {
   const s = criarServidor({ porta: 0, ...opcoes });
-  const porta = await s.abrir();
+  const porta = s.porta = await s.abrir();
   t.after(() => s.fechar());
   const ligar = () => new Promise((ok, ruim) => {
     const ws = new WebSocket(`ws://127.0.0.1:${porta}`);
@@ -130,4 +130,27 @@ test('derruba quem passa do limite e ignora lixo', async (t) => {
   const fechou = new Promise((ok) => b.ws.once('close', ok));
   for (let i = 0; i < 100; i++) b.bytes(0, 1);
   assert.equal(await fechou, 1008); await a.ate('caiu');
+});
+
+test('mensagem malformada não derruba o servidor', async (t) => {
+  const { ligar } = await montar(t);
+  const ruins = ['{"t":"criar","nome":{"toString":1}}', '{"t":"entrar","codigo":{"toString":1}}', '{"t":"voltar","codigo":{"toString":1}}',
+    '{"t":{"toString":1}}', '{"t":"__proto__"}', '{"t":"criar","__proto__":{"x":1}}', '[]', 'null', '1', '{"t":"dono","id":{}}', '{"t":"expulsar"}', '{"t":"ping","meu":{"valueOf":1}}'];
+  for (const r of ruins) { const c = await ligar(); c.ws.send(r); c.ws.send(Buffer.alloc(0)); c.ws.send(Buffer.from([0x7f, 1])); }
+  await dormir(100);
+  const a = await ligar(); a.manda({ t: 'criar', nome: 'A', versao: '1' });
+  assert.ok((await a.ate('sala')).codigo);
+});
+
+test('recusa páginas de navegador', async (t) => {
+  const { s } = await montar(t);
+  const { porta } = s;
+  const ws = new WebSocket(`ws://127.0.0.1:${porta}`, { origin: 'https://exemplo.com' });
+  assert.match(await new Promise((ok) => ws.once('error', (e) => ok(e.message))), /401/);
+});
+
+test('limita conexões do mesmo IP', async (t) => {
+  const { ligar } = await montar(t, { conexoesPorIp: 2 });
+  await ligar(); await ligar(); const c = await ligar();
+  assert.equal(await new Promise((ok) => c.ws.once('close', ok)), 1013);
 });

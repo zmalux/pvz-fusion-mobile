@@ -83,7 +83,7 @@ Se algum passo falhar, o jogo continua sem o mod e o motivo fica no log.
 | [`java/oifusion/Carregador.java`](java/oifusion/Carregador.java) | Liga o carregador e mostra o aviso |
 | [`native/motor.c`](native/motor.c) e [`motor/`](motor) | Ligam o .NET dentro do jogo e carregam o mod |
 | [`online/cliente`](online/cliente) | Salas por código, no lugar da Steam |
-| [`online/servidor`](online/servidor) | Servidor de salas em Node.js, com túnel (`iniciar.bat`) |
+| [`online/servidor`](online/servidor) | Servidor de salas em Node.js, com túnel. [Como ligar e como ele é protegido](online/LEIA.md) |
 | [`traducao/textos.jsonl`](traducao/textos.jsonl) | Os textos: chinês, inglês e português |
 | [`traducao/gravar.py`](traducao/gravar.py) | Grava textos e imagens em português nos arquivos do jogo |
 | [`traducao/astc.py`](traducao/astc.py) | Comprime as texturas soltas em ASTC 4x4, com a mesma aparência |

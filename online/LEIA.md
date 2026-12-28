@@ -5,9 +5,26 @@
 - `teste/`: prova o cliente contra o servidor de verdade.
 
 ## Ligar no PC
-Abra `servidor/iniciar.bat`. Ele baixa o cloudflared na primeira vez (conferindo a assinatura), liga o servidor e o túnel e copia o endereço para usar no jogo. Fechar a janela desliga os dois. Precisa do Node.js 20 ou mais novo.
+Precisa do Windows, do Node.js 24 ou mais novo e do `chave.json`, que assina o aviso para os celulares.
 
-Conferido em um Windows 11: dois jogadores pelo túnel, com 145 ms de ida e volta entre eles.
+- `iniciar.bat`: liga em uma janela. Na primeira vez baixa o cloudflared e confere a assinatura. Fechar a janela desliga.
+- `instalar.bat`: liga junto com o Windows, sem janela e antes do login. `remover.bat` desfaz.
+
+O que ele faz fica em `C:\ProgramData\Salas Fusion\registro.txt`. Depois de atualizar os arquivos desta pasta ou o Node.js, rode o `instalar.bat` de novo.
+
+## Segurança
+O servidor só guarda quem está em cada sala e repassa bytes: nada que chega da rede vira comando, arquivo ou programa. Mesmo que alguém ache uma falha nele:
+
+| Barreira | O que impede |
+|---|---|
+| Só escuta em `127.0.0.1`; quem vem de fora passa pelo túnel | Porta aberta no roteador, varredura do IP de casa |
+| Modo de permissões do Node (`regras()` no `iniciar.js`) | Abrir cmd ou PowerShell, ler ou gravar arquivos, carregar DLL, `eval` |
+| Firewall bloqueia o `salas.exe` (só com o `instalar.bat`) | Conexão de volta para o atacante (shell reverso), acesso à rede de casa |
+| Conta LOCAL SERVICE sem privilégios (só com o `instalar.bat`) | Chegar aos arquivos do usuário ou virar administrador |
+| Pasta em Arquivos de Programas (só com o `instalar.bat`) | Trocar os arquivos do servidor sem ser administrador |
+| Limites por conexão, por IP e de tamanho; mensagem estranha derruba só quem mandou | Derrubar o servidor com lixo |
+
+Isso não protege contra um ataque de volume contra a Cloudflare nem contra falhas novas no Node ou no Windows: mantenha os dois atualizados.
 
 ## Ligar em uma VPS (Ubuntu)
 ```
@@ -23,7 +40,7 @@ node ../servidor/carga.js ws://127.0.0.1:8080 20 10
 ```
 
 ## Estado
-O servidor e o cliente passaram nos testes acima. O cliente também passou no .NET 11 de Android ARM64 emulado, por `ws://`. A janela compila contra o jogo 4.2, mas ainda não foi vista em um celular, e nada disto está no APK ainda.
+O servidor e o cliente passaram nos testes acima. O cliente também passou no .NET 11 de Android ARM64 emulado, por `ws://`. O cliente está no APK e já ligou celular e emulador na mesma sala.
 
 `wss://` (o túnel da Cloudflare) usa a criptografia do Android, que só funciona depois que o Java carrega `libSystem.Security.Cryptography.Native.Android.so`. Sem isso o processo fecha. O carregador do APK precisa fazer essa carga antes de ligar o .NET.
 

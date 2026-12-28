@@ -25,20 +25,26 @@ const PADRAO = {
   filaDescartavel: 64 * 1024, // acima disso, posições velhas são jogadas fora
   filaMaxima: 2 * 1024 * 1024, // acima disso, a conexão está perdida
   errosDeCodigoPorMin: 20,
+  maxConexoes: 1500,
+  conexoesPorIp: 24,         // várias pessoas podem dividir o mesmo IP (casa, operadora)
+  sondaMs: 500,              // de quanto em quanto tempo mede a fila de cada celular
+  atrasoMaximo: 150,         // ms de fila; acima disso, posições velhas são jogadas fora
 };
 
 function criarServidor(opcoes = {}) {
   const cfg = { ...PADRAO, ...opcoes };
   const salas = new Map();   // código -> sala
   const tentativas = new Map(); // ip -> { n, ate }
+  const porIp = new Map();   // ip -> conexões abertas
 
-  const web = http.createServer((req, res) => {
-    let jogadores = 0;
-    for (const s of salas.values()) jogadores += s.membros.size;
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, salas: salas.size, jogadores }));
+  const web = http.createServer({ headersTimeout: 10_000, requestTimeout: 10_000, connectionsCheckingInterval: 5_000 }, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('ok');
   });
-  const wss = new WebSocketServer({ server: web, maxPayload: cfg.maxQuadro, perMessageDeflate: false });
+  web.maxConnections = cfg.maxConexoes;
+  const wss = new WebSocketServer({ server: web, maxPayload: cfg.maxQuadro, perMessageDeflate: false,
+    // O jogo não manda Origin; quem manda é página aberta em navegador.
+    verifyClient: ({ req }) => !req.headers.origin });
 
   const mandar = (ws, obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
   const avisar = (sala, obj, menos) => {
@@ -76,7 +82,8 @@ function criarServidor(opcoes = {}) {
     do { sala.ultimoId = (sala.ultimoId % 126) + 1; } while (sala.membros.has(sala.ultimoId));
     return sala.ultimoId;
   }
-  const limpar = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, max);
+  // Só texto e número: String({ toString: 1 }) estoura, e isso vinha da rede.
+  const limpar = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, max);
 
   function colocar(sala, ws, nome) {
     const m = { id: idLivre(sala), nome: limpar(nome, 24) || 'Jogador', ficha: crypto.randomBytes(16).toString('hex'), ws, ping: 0, timer: null };
@@ -127,7 +134,7 @@ function criarServidor(opcoes = {}) {
     },
     voltar(ws, d) {
       if (ws.sala) return;
-      const sala = salas.get(String(d.codigo));
+      const sala = salas.get(limpar(d.codigo, 8));
       const m = sala && [...sala.membros.values()].find((x) => x.ficha === d.ficha);
       if (!m) return erro(ws, 'NAO_EXISTE', 'A sala fechou enquanto você estava fora');
       clearTimeout(m.timer);
@@ -160,6 +167,20 @@ function criarServidor(opcoes = {}) {
     },
   };
 
+  // Numa rede lenta, o que já saiu daqui fica parado no caminho e tudo chega velho, sem o bufferedAmount subir.
+  // O eco de um ping passa pela mesma fila: se ele demora mais que o normal do celular, há fila.
+  function sondar(ws, agora) {
+    if (ws.sondaEm) return; // o anterior ainda não voltou
+    ws.sondaEm = agora; ws.ping();
+  }
+  function eco(ws) {
+    ws.vivo = true;
+    if (!ws.sondaEm) return;
+    ws.volta = performance.now() - ws.sondaEm; ws.sondaEm = 0;
+    ws.normal = Math.min(ws.volta, ws.normal * 1.01 + 0.1); // esquece devagar, para quem troca de rede
+  }
+  const atrasado = (ws) => Math.max(ws.volta, ws.sondaEm ? performance.now() - ws.sondaEm : 0) > ws.normal + cfg.atrasoMaximo;
+
   function repassar(ws, dados) {
     const sala = ws.sala;
     if (!sala || dados.length < 2) return;
@@ -168,7 +189,7 @@ function criarServidor(opcoes = {}) {
     const enviar = (m) => {
       const s = m.ws;
       if (!s || s.readyState !== 1) return;
-      if (descartavel && s.bufferedAmount > cfg.filaDescartavel) return;
+      if (descartavel && (s.bufferedAmount > cfg.filaDescartavel || atrasado(s))) return;
       if (s.bufferedAmount > cfg.filaMaxima) return s.terminate();
       s.send(dados, { binary: true });
     };
@@ -178,13 +199,18 @@ function criarServidor(opcoes = {}) {
 
   wss.on('connection', (ws, req) => {
     ws.ip = ipDe(req);
+    const abertas = (porIp.get(ws.ip) || 0) + 1;
+    porIp.set(ws.ip, abertas);
+    ws.once('close', () => { const n = porIp.get(ws.ip) - 1; if (n > 0) porIp.set(ws.ip, n); else porIp.delete(ws.ip); });
+    ws.on('error', () => {});
+    if (abertas > cfg.conexoesPorIp) return ws.close(1013, 'conexões demais');
+    ws.sondaEm = 0; ws.volta = 0; ws.normal = Infinity;
     ws.vivo = true; ws.sala = null; ws.membro = null;
     let msgs = cfg.msgsPorSeg * 2, bytes = cfg.bytesPorSeg * 4, antes = Date.now();
     req.socket.setNoDelay(true);
     const semSala = setTimeout(() => { if (!ws.sala) ws.terminate(); }, 15_000).unref();
 
-    ws.on('pong', () => { ws.vivo = true; });
-    ws.on('error', () => {});
+    ws.on('pong', () => eco(ws));
     ws.on('message', (dados, binario) => {
       const agora = Date.now(), dt = (agora - antes) / 1000; antes = agora;
       msgs = Math.min(cfg.msgsPorSeg * 2, msgs + dt * cfg.msgsPorSeg) - 1;
@@ -194,7 +220,9 @@ function criarServidor(opcoes = {}) {
       if (binario) return repassar(ws, dados);
       if (dados.length > 1024) return;
       let d; try { d = JSON.parse(dados.toString()); } catch { return; }
-      if (d && Object.hasOwn(comandos, d.t)) comandos[d.t](ws, d);
+      if (!d || typeof d.t !== 'string' || !Object.hasOwn(comandos, d.t)) return;
+      // Uma mensagem estranha custa a conexão de quem mandou, nunca o servidor.
+      try { comandos[d.t](ws, d); } catch { ws.terminate(); }
     });
     ws.on('close', () => {
       clearTimeout(semSala);
@@ -213,12 +241,16 @@ function criarServidor(opcoes = {}) {
     }
     for (const [ip, t] of tentativas) if (t.ate <= Date.now()) tentativas.delete(ip);
   }, cfg.pingMs);
+  const sonda = setInterval(() => {
+    const agora = performance.now();
+    for (const ws of wss.clients) if (ws.sala && ws.sala.membros.size > 1 && ws.readyState === 1) sondar(ws, agora);
+  }, cfg.sondaMs);
 
   return {
     salas,
     abrir: () => new Promise((ok, ruim) => { web.once('error', ruim); web.listen({ port: cfg.porta, host: cfg.endereco }, () => ok(web.address().port)); }),
     fechar: () => {
-      clearInterval(batida);
+      clearInterval(batida); clearInterval(sonda);
       for (const s of salas.values()) for (const m of s.membros.values()) clearTimeout(m.timer);
       for (const ws of wss.clients) ws.terminate();
       return new Promise((ok) => web.close(ok));
@@ -229,8 +261,17 @@ function criarServidor(opcoes = {}) {
 module.exports = { criarServidor };
 
 if (require.main === module) {
-  criarServidor().abrir().then(
+  const servidor = criarServidor({ endereco: process.env.SO_AQUI ? '127.0.0.1' : undefined });
+  servidor.abrir().then(
     (porta) => console.log(`Servidor de salas no ar na porta ${porta}`),
-    (e) => { console.error(e.code === 'EADDRINUSE' ? 'Essa porta já está em uso.' : e.message); process.exit(1); },
+    (e) => { console.error(e.code === 'EADDRINUSE' ? 'Essa porta já está em uso.' : e.message); process.exit(e.code === 'EADDRINUSE' ? 3 : 1); },
   );
+  let antes = '';
+  setInterval(() => {
+    let gente = 0; for (const s of servidor.salas.values()) gente += s.membros.size;
+    const agora = `Salas: ${servidor.salas.size}. Jogadores: ${gente}.`;
+    if (agora !== antes) console.log((antes = agora));
+  }, 2000).unref();
+  // Aberto pelo iniciar.js: se ele morrer, a entrada fecha e o servidor sai junto.
+  if (process.env.SO_AQUI) process.stdin.on('end', () => process.exit(0)).resume();
 }
