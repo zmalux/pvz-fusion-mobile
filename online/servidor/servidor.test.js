@@ -154,3 +154,10 @@ test('limita conexões do mesmo IP', async (t) => {
   await ligar(); await ligar(); const c = await ligar();
   assert.equal(await new Promise((ok) => c.ws.once('close', ok)), 1013);
 });
+
+test('com endereço fixo, IP inventado no cabeçalho não escapa do limite', async (t) => {
+  const { s } = await montar(t, { conexoesPorIp: 2, fixo: true });
+  const abrir = (i) => new WebSocket(`ws://127.0.0.1:${s.porta}`, { headers: { 'cf-connecting-ip': '1.1.1.' + i, 'x-forwarded-for': `9.9.9.${i}, 7.7.7.7` } });
+  for (const i of [1, 2]) await new Promise((ok, ruim) => { const w = abrir(i); w.once('open', ok); w.once('error', ruim); });
+  assert.equal(await new Promise((ok) => abrir(3).once('close', ok)), 1013);
+});

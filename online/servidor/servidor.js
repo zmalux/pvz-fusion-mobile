@@ -63,8 +63,9 @@ function criarServidor(opcoes = {}) {
   function ipDe(req) {
     const direto = req.socket.remoteAddress || '';
     const local = direto === '::1' || direto.endsWith('127.0.0.1');
-    const cab = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
-    return local && cab ? String(cab).split(',')[0].trim() : direto;
+    // Fora da Cloudflare, qualquer um pode inventar o cf-connecting-ip: só vale o último endereço, que o próprio túnel anotou.
+    const cab = cfg.fixo ? req.headers['x-forwarded-for'] : req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
+    return local && cab ? String(cab).split(',').at(cfg.fixo ? -1 : 0).trim() : direto;
   }
   function errouDemais(ip) {
     const t = tentativas.get(ip);
@@ -275,7 +276,7 @@ function criarServidor(opcoes = {}) {
 module.exports = { criarServidor };
 
 if (require.main === module) {
-  const servidor = criarServidor({ endereco: process.env.SO_AQUI ? '127.0.0.1' : undefined });
+  const servidor = criarServidor({ endereco: process.env.SO_AQUI ? '127.0.0.1' : undefined, fixo: !!process.env.FIXO });
   servidor.abrir().then(
     (porta) => console.log(`Servidor de salas no ar na porta ${porta}`),
     (e) => { console.error(e.code === 'EADDRINUSE' ? 'Essa porta já está em uso.' : e.message); process.exit(e.code === 'EADDRINUSE' ? 3 : 1); },

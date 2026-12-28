@@ -147,7 +147,7 @@ if (require.main === module) (async () => {
 
   let ligado = false, iniciarTunel, jaFuncionou = false;
   manter('O servidor', () => {
-    const f = spawn(node, [...regras(), path.join(__dirname, 'servidor.js')], { cwd: __dirname, env: ambiente, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const f = spawn(node, [...regras(), path.join(__dirname, 'servidor.js')], { cwd: __dirname, env: fixo ? { ...ambiente, FIXO: '1' } : ambiente, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     f.stdin.on('error', () => {});
     let saida = '';
     f.stdout.on('data', (d) => {

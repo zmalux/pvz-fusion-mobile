@@ -14,6 +14,15 @@ Precisa do Windows, do Node.js 24 ou mais novo e do `chave.json`, que assina o a
 
 O endereço normalmente vem de um túnel gratuito da Cloudflare e muda a cada vez. Às vezes ela abre o túnel e não cria o endereço (erro 1016): o servidor espera 10 minutos antes de pedir outro, porque pedidos demais fazem a Cloudflare bloquear o PC por um tempo (429). Se você tem um endereço que não muda e leva a `http://127.0.0.1:8080`, escreva só o nome dele em `endereco.txt`, nesta pasta, e rode o `instalar.bat`: o cloudflared nem é aberto.
 
+O [Tailscale](https://tailscale.com/download/windows) dá um endereço assim de graça:
+
+```powershell
+tailscale up --unattended --hostname=salas --accept-dns=false
+tailscale funnel --bg http://127.0.0.1:8080   # na primeira vez, abre uma página para aprovar
+```
+
+Medido em 28/12/2026, de um jogador ao outro: cerca de 310 ms pelo Tailscale e 150 ms pela Cloudflare.
+
 O que ele faz fica em `C:\ProgramData\Salas Fusion\registro.txt`. Depois de atualizar os arquivos desta pasta ou o Node.js, rode o `instalar.bat` de novo.
 
 ## Segurança
