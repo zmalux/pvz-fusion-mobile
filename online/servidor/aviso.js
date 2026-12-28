@@ -25,4 +25,19 @@ function avisador(arquivo = path.join(__dirname, 'chave.json')) {
   return (novo) => { endereco = novo; clearTimeout(relogio); return publicar(++vez); };
 }
 
-module.exports = { assinar, avisador };
+/**
+ * Espera o endereço do túnel existir na internet antes de avisar. Quem pergunta por ele cedo demais guarda o "não existe"
+ * por vários minutos. Pergunta por HTTPS a um DNS público, para não estragar o DNS desta casa. Desiste depois de 1 minuto.
+ */
+async function esperarNome(nome, { buscar = fetch, pausa = 3000, vezes = 20 } = {}) {
+  for (let i = 0; i < vezes; i++) {
+    await new Promise((r) => setTimeout(r, pausa));
+    try {
+      const r = await buscar(`https://1.1.1.1/dns-query?name=${nome}&type=A`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(5000) });
+      if (((await r.json()).Answer || []).some((a) => a.type === 1)) break;
+    } catch { /* tenta de novo */ }
+  }
+  return nome;
+}
+
+module.exports = { assinar, avisador, esperarNome };

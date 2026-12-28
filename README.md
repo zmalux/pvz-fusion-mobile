@@ -21,7 +21,7 @@
 
 Não precisa de Melon, de patch nem de computador. Quando o jogo abrir, este aviso aparece no topo da tela por alguns segundos:
 
-> 🌻 **Fusion 1.0.0 • mod ligado**
+> 🌻 **Fusion 1.0.2 • mod ligado**
 
 ## 🛟 Deu algo errado?
 

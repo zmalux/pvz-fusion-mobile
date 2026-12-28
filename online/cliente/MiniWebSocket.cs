@@ -26,7 +26,7 @@ sealed class MiniWebSocket : IDisposable
 
     public async Task Conectar(Uri uri, CancellationToken ct)
     {
-        await tcp.ConnectAsync(uri.Host, uri.Port, ct).ConfigureAwait(false);
+        await Ligacao.Abrir(tcp, uri.Host, uri.Port, ct).ConfigureAwait(false);
         Stream s = tcp.GetStream();
         if (uri.Scheme == "wss")
         {

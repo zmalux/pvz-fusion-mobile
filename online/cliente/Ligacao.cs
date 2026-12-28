@@ -1,0 +1,69 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace FusionOnline;
+
+/// <summary>
+/// Abre a conexão mesmo quando a operadora ou o roteador diz que o endereço não existe. O endereço do túnel é novo a cada vez,
+/// e quem pergunta por ele cedo demais guarda o "não existe" por vários minutos. Nesse caso, pergunta a um DNS público por HTTPS.
+/// </summary>
+static class Ligacao
+{
+    static readonly (string ip, string nome, string caminho)[] Publicos =
+    {
+        ("1.1.1.1", "cloudflare-dns.com", "/dns-query"),
+        ("8.8.8.8", "dns.google", "/resolve"),
+    };
+
+    public static async Task Abrir(TcpClient tcp, string nome, int porta, CancellationToken ct)
+    {
+        IPAddress[] ips = null;
+        Exception erro = null;
+        if (IPAddress.TryParse(nome, out var direto)) ips = new[] { direto };
+        else
+        {
+            try { ips = await Dns.GetHostAddressesAsync(nome, ct).ConfigureAwait(false); }
+            catch (SocketException e) { erro = e; }
+            for (int i = 0; i < Publicos.Length && (ips == null || ips.Length == 0); i++)
+            {
+                try { ips = Ler(await Perguntar(Publicos[i], nome, ct).ConfigureAwait(false)); }
+                catch (Exception e) when (!ct.IsCancellationRequested) { erro ??= e; }
+            }
+        }
+        if (ips == null || ips.Length == 0) throw erro ?? new SocketException((int)SocketError.HostNotFound);
+        await tcp.ConnectAsync(ips, porta, ct).ConfigureAwait(false);
+    }
+
+    static async Task<string> Perguntar((string ip, string nome, string caminho) dns, string nome, CancellationToken fora)
+    {
+        using var prazo = CancellationTokenSource.CreateLinkedTokenSource(fora);
+        prazo.CancelAfter(5000);
+        var ct = prazo.Token;
+        using var tcp = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
+        await tcp.ConnectAsync(IPAddress.Parse(dns.ip), 443, ct).ConfigureAwait(false);
+        await using var tls = new SslStream(tcp.GetStream());
+        await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = dns.nome }, ct).ConfigureAwait(false);
+        await tls.WriteAsync(Encoding.ASCII.GetBytes($"GET {dns.caminho}?name={Uri.EscapeDataString(nome)}&type=A HTTP/1.1\r\nHost: {dns.nome}\r\nAccept: application/dns-json\r\nUser-Agent: salas\r\nConnection: close\r\n\r\n"), ct).ConfigureAwait(false);
+        await tls.FlushAsync(ct).ConfigureAwait(false);
+        var tudo = new MemoryStream();
+        var b = new byte[4096];
+        for (int n; tudo.Length < 32 * 1024 && (n = await tls.ReadAsync(b, ct).ConfigureAwait(false)) > 0;) tudo.Write(b, 0, n);
+        return Encoding.UTF8.GetString(tudo.GetBuffer(), 0, (int)tudo.Length);
+    }
+
+    /// <summary>Os endereços IPv4 (tipo 1) da resposta em JSON.</summary>
+    internal static IPAddress[] Ler(string resposta)
+    {
+        var achados = new System.Collections.Generic.List<IPAddress>();
+        foreach (Match m in Regex.Matches(resposta, @"""type""\s*:\s*1\s*,[^{}]*?""data""\s*:\s*""(\d{1,3}(?:\.\d{1,3}){3})"""))
+            if (IPAddress.TryParse(m.Groups[1].Value, out var ip)) achados.Add(ip);
+        return achados.ToArray();
+    }
+}

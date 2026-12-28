@@ -29,7 +29,7 @@ static class AchaServidor
     static async Task<string> Baixar(CancellationToken ct)
     {
         using var tcp = new TcpClient { NoDelay = true };
-        await tcp.ConnectAsync(Casa, 443, ct).ConfigureAwait(false);
+        await Ligacao.Abrir(tcp, Casa, 443, ct).ConfigureAwait(false);
         await using var tls = new SslStream(tcp.GetStream());
         await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = Casa }, ct).ConfigureAwait(false);
         await tls.WriteAsync(Encoding.ASCII.GetBytes($"GET /{Canal}/json?poll=1&since=12h HTTP/1.0\r\nHost: {Casa}\r\nUser-Agent: salas\r\nConnection: close\r\n\r\n"), ct).ConfigureAwait(false);
