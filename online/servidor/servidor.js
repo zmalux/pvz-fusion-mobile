@@ -38,13 +38,19 @@ function criarServidor(opcoes = {}) {
   const porIp = new Map();   // ip -> conexões abertas
 
   const web = http.createServer({ headersTimeout: 10_000, requestTimeout: 10_000, connectionsCheckingInterval: 5_000 }, (req, res) => {
-    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.writeHead(200, { 'content-type': 'text/plain', 'x-fusion-server': 'salas' });
     res.end('ok');
   });
   web.maxConnections = cfg.maxConexoes;
   const wss = new WebSocketServer({ server: web, maxPayload: cfg.maxQuadro, perMessageDeflate: false,
     // O jogo não manda Origin; quem manda é página aberta em navegador.
     verifyClient: ({ req }) => !req.headers.origin });
+
+  // ws propaga os erros do servidor HTTP. Durante listen, o erro também
+  // chega à promessa abrir(); sem este listener, o Node encerra antes dela.
+  wss.on('error', (e) => {
+    if (web.listening) console.error('Erro WebSocket: ' + e.message);
+  });
 
   const mandar = (ws, obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
   const avisar = (sala, obj, menos) => {
@@ -248,7 +254,15 @@ function criarServidor(opcoes = {}) {
 
   return {
     salas,
-    abrir: () => new Promise((ok, ruim) => { web.once('error', ruim); web.listen({ port: cfg.porta, host: cfg.endereco }, () => ok(web.address().port)); }),
+    abrir: () => new Promise((ok, ruim) => {
+      const falhou = (e) => { clearInterval(batida); clearInterval(sonda); ruim(e); };
+      web.once('error', falhou);
+      web.listen({ port: cfg.porta, host: cfg.endereco }, () => {
+        web.removeListener('error', falhou);
+        web.on('error', e => console.error('Erro HTTP: ' + e.message));
+        ok(web.address().port);
+      });
+    }),
     fechar: () => {
       clearInterval(batida); clearInterval(sonda);
       for (const s of salas.values()) for (const m of s.membros.values()) clearTimeout(m.timer);

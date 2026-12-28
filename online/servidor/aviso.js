@@ -23,14 +23,35 @@ function avisador(dizer = console.log, arquivo = path.join(__dirname, 'chave.jso
     dizer(ok ? 'Celulares avisados: no jogo é só criar a sala e passar o código.' : 'Ainda não consegui avisar os celulares, tento de novo em 20 segundos.');
     relogio = setTimeout(() => publicar(minha), ok ? 3 * 3600e3 : 20e3);
   };
-  return (novo) => { endereco = novo; clearTimeout(relogio); return publicar(++vez); };
+  return (novo) => {
+    endereco = novo;
+    clearTimeout(relogio);
+    vez++;
+    if (novo) return publicar(vez);
+  };
 }
 
-/** Pergunta à Cloudflare se o túnel já responde, sem passar pelo DNS: o endereço novo demora a existir nele. */
-function responde(nome) {
+const TUNEIS = 'trycloudflare.com';
+/**
+ * Pergunta se a sala já responde, pelo mesmo caminho do celular (Ligacao.cs). Nos túneis da Cloudflare não passa pelo DNS:
+ * o nome novo demora a existir nele, e o Windows guardaria o "não existe" por vários minutos.
+ */
+function responde(nome, informar = () => {}) {
   return new Promise((r) => {
-    const p = https.get({ host: 'trycloudflare.com', servername: nome, headers: { host: nome }, path: '/', agent: false, timeout: 5000 }, (res) => { res.resume(); r(res.statusCode < 500); });
-    p.on('timeout', () => p.destroy()); p.on('error', () => r(false));
+    const host = nome.endsWith('.' + TUNEIS) ? TUNEIS : nome;
+    const p = https.get({ host, servername: nome, headers: { host: nome }, path: '/', agent: false, timeout: 6000 }, (res) => {
+      let texto = '';
+      res.on('data', (d) => { if (texto.length < 4096) texto += d; });
+      res.on('error', () => r(false));
+      res.on('end', () => {
+        if (nome === 'www.cloudflare.com') return r(res.statusCode < 500);
+        if (res.statusCode === 200 && texto === 'ok') return r(true); // página de erro ou redirecionamento não vale
+        const codigo = /error code: (\d+)/i.exec(texto)?.[1];
+        informar(codigo === '1016' ? 'a Cloudflare ainda não criou o endereço (1016)' : 'HTTP ' + res.statusCode + (codigo ? ' / ' + codigo : ''));
+        r(false);
+      });
+    });
+    p.on('timeout', () => p.destroy(new Error('sem resposta'))); p.on('error', (e) => { informar(e.code || e.message); r(false); });
   });
 }
 
