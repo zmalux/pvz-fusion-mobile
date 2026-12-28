@@ -1,17 +1,35 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="PvZ Fusion Mobile: o mod já vem dentro, é só instalar e jogar" width="100%">
+  <img src="docs/banner.svg" alt="PvZ Fusion no celular, com os amigos, por código de sala" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmalux/pvz-fusion-mobile/releases/latest/download/PvZ-Fusion-Mod.apk"><img src="https://img.shields.io/badge/⬇_BAIXAR_O_APK-2E7D32?style=for-the-badge" alt="Baixar o APK" height="46"></a>
+  <a href="https://github.com/zmalux/pvz-fusion-mobile/releases/latest/download/PvZ-Fusion-Mod.apk"><img src="docs/baixar.svg" alt="Baixar o APK" width="300"></a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Fusion-4.2-F9A825" alt="Fusion 4.2">
-  <img src="https://img.shields.io/badge/Android-64_bits-2E7D32" alt="Android 64 bits">
-  <img src="https://img.shields.io/badge/idioma-português_(BR)-6D4C41" alt="Em português do Brasil">
-  <img src="https://img.shields.io/badge/multiplayer-código_de_sala-AD1457" alt="Multiplayer por código de sala">
+  <a href="https://github.com/zmalux/pvz-fusion-mobile/releases/latest"><img src="https://img.shields.io/github/v/release/zmalux/pvz-fusion-mobile?label=vers%C3%A3o&labelColor=050507&color=35c24a" alt="Última versão"></a>
+  <a href="https://github.com/zmalux/pvz-fusion-mobile/releases"><img src="https://img.shields.io/github/downloads/zmalux/pvz-fusion-mobile/total?label=downloads&labelColor=050507&color=35c24a" alt="Total de downloads"></a>
+  <img src="https://img.shields.io/badge/Fusion-4.2-35c24a?labelColor=050507" alt="Fusion 4.2">
+  <img src="https://img.shields.io/badge/Android-64_bits-35c24a?labelColor=050507" alt="Android 64 bits">
+  <img src="https://img.shields.io/badge/idioma-português_(BR)-35c24a?labelColor=050507" alt="Em português do Brasil">
 </p>
+
+O PvZ Fusion 4.2 com o mod multiplayer do PC, refeito para Android. É um APK só: você instala, cria uma sala, passa o código de 4 letras e joga com os amigos.
+
+<img src="docs/heroi.jpg" alt="Partida na piscina: um Gargantua com a coroa, controlado pelo direcional e pelos botões Porrada e Arremessar" width="100%">
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/menu.jpg" alt="Menu do jogo em português, com a placa MULTIPLAYER e o aviso de mod ligado"></td>
+    <td width="50%"><img src="docs/sala.jpg" alt="Sala NGKP no modo Versus, com mapa, times e botões para convidar amigos"></td>
+  </tr>
+  <tr>
+    <td align="center">Menu em português, com o multiplayer na placa</td>
+    <td align="center">Sala por código, para até 8 jogadores</td>
+  </tr>
+</table>
+
+<sub>**English:** PvZ Fusion 4.2 for Android with the PC multiplayer mod built in. One APK, room codes, co-op, versus and playable heroes. The game is in Brazilian Portuguese.</sub>
 
 ## 📲 Como instalar
 
@@ -22,6 +40,22 @@
 Não precisa de Melon, de patch nem de computador. Quando o jogo abrir, este aviso aparece no topo da tela por alguns segundos:
 
 > 🌻 **Fusion 1.0.7 • mod ligado**
+
+## 🎮 Como jogar com amigos
+
+1. No menu do jogo, toque na placa **MULTIPLAYER**.
+2. Um de vocês toca em **Criar Sala** e passa o código de 4 letras.
+3. Os outros digitam o código e tocam em **Entrar na Sala**.
+
+Não precisa de Steam, de computador nem de digitar endereço. O multiplayer é só entre celulares Android, e o servidor de salas precisa estar ligado.
+
+## 🌱 O que vem no jogo
+
+- **Coop**: todo mundo no mesmo gramado, com chat, marcação no mapa e um robô que ajuda a plantar.
+- **Versus**: plantas contra zumbis, com escolha de mapa e neblina.
+- **Heróis**: a coroa deixa você controlar uma planta ou um zumbi. Ande com o direcional da esquerda e use as duas habilidades nos botões da direita. Toque para mirar sozinho, ou segure e arraste até o alvo.
+- **Treino de heróis**: sozinho na sala, no modo Versus.
+- **Tudo em português**: menus, almanaques, avisos, botões, placas e a ajuda do editor de fases.
 
 ## 🛟 Deu algo errado?
 
@@ -52,22 +86,6 @@ Não precisa de Melon, de patch nem de computador. Quando o jogo abrir, este avi
 
 </details>
 
-## 🎮 Como jogar com amigos
-
-1. No menu do jogo, toque na placa **MULTIPLAYER**.
-2. Um de vocês toca em **Criar Sala** e passa o código de 4 letras.
-3. Os outros digitam o código e tocam em **Entrar na Sala**.
-
-Não precisa de Steam, de computador nem de digitar endereço. O multiplayer é só entre celulares Android, e o servidor de salas precisa estar ligado.
-
-## 🌱 O que vem no jogo
-
-- **Coop**: todo mundo no mesmo gramado, com chat, marcação no mapa e um robô que ajuda a plantar.
-- **Versus**: plantas contra zumbis, com escolha de mapa e neblina.
-- **Heróis**: a coroa deixa você controlar uma planta ou um zumbi. Ande com o direcional da esquerda e use as duas habilidades nos botões da direita. Toque para mirar sozinho, ou segure e arraste até o alvo.
-- **Treino de heróis**: sozinho na sala, no modo Versus.
-- **Tudo em português**: menus, almanaques, avisos, botões, placas e a ajuda do editor de fases.
-
 ## 🔧 Para quem desenvolve
 
 O Unity carrega o `liboifusion.so` antes do jogo. O carregador troca dois ponteiros na memória e não altera o código do jogo:
@@ -76,6 +94,10 @@ O Unity carrega o `liboifusion.so` antes do jogo. O carregador troca dois pontei
 2. O ponteiro de `GameAPP.Update`, para contar os quadros.
 
 Se algum passo falhar, o jogo continua sem o mod e o motivo fica no log.
+
+<details>
+<summary><b>Mapa do código</b></summary>
+<br>
 
 | Arquivo | O que faz |
 |---|---|
@@ -90,7 +112,13 @@ Se algum passo falhar, o jogo continua sem o mod e o motivo fica no log.
 | [`traducao/blocos.py`](traducao/blocos.py) | Regrava os dados em blocos menores, para o jogo abrir mais rápido |
 | [`montar.sh`](montar.sh) | Compila, coloca no APK, alinha e assina |
 
-Para montar no Linux, instale `javac`, `dalvik-exchange`, `zip`, `zipalign` e `apksigner`. Depois:
+</details>
+
+<details>
+<summary><b>Como montar o APK</b></summary>
+<br>
+
+No Linux, instale `javac`, `dalvik-exchange`, `zip`, `zipalign` e `apksigner`. Depois:
 
 ```bash
 export NDK=/caminho/do/ndk-r26d
@@ -111,6 +139,8 @@ bash montar.sh PvZ-Fusion-4.2-English-Android.apk pvz-fusion-release.keystore Pv
 ```
 
 O APK de base e a chave vêm do [Pvz-Fusion-Translation-Lite](https://github.com/Tproplay/Pvz-Fusion-Translation-Lite). A chave é pública de propósito, para que uma versão instale por cima da outra. Por isso, a assinatura não prova quem fez o APK: confira o SHA-256.
+
+</details>
 
 ## 💛 Créditos
 
