@@ -54,6 +54,7 @@ async function instalar() {
   fs.mkdirSync(pasta, { recursive: true });
   icacls(pasta, '/inheritance:r', '/grant:r', `${ADM}:(OI)(CI)F`, `${SISTEMA}:(OI)(CI)F`, `${SERVICO}:(OI)(CI)RX`);
   for (const f of ['iniciar.js', 'servidor.js', 'aviso.js', 'package.json', 'chave.json', 'cloudflared.exe']) fs.copyFileSync(path.join(__dirname, f), path.join(pasta, f));
+  if (fs.existsSync(path.join(__dirname, 'chave-antiga.json'))) fs.copyFileSync(path.join(__dirname, 'chave-antiga.json'), path.join(pasta, 'chave-antiga.json'));
   fs.cpSync(path.join(__dirname, 'node_modules', 'ws'), path.join(pasta, 'node_modules', 'ws'), { recursive: true });
   fs.copyFileSync(process.execPath, salas);
   if (enderecoFixo(path.join(__dirname, 'endereco.txt'))) fs.copyFileSync(path.join(__dirname, 'endereco.txt'), path.join(pasta, 'endereco.txt'));

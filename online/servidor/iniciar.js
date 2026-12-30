@@ -6,7 +6,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
-const { avisador, esperarTunel, responde } = require('./aviso.js');
+const { avisadores, esperarTunel, responde } = require('./aviso.js');
 
 const windows = process.platform === 'win32';
 const servico = process.argv.includes('--servico'); // ligado pelo Windows, sem janela
@@ -142,7 +142,7 @@ if (require.main === module) (async () => {
   // O instalador faz uma cópia do Node só para o servidor, para o firewall poder bloquear a saída dela.
   const proprio = path.join(__dirname, 'salas.exe');
   const node = fs.existsSync(proprio) ? proprio : process.execPath;
-  const avisar = avisador(dizer);
+  const avisar = avisadores(dizer);
   if (!avisar) dizer('Falta o arquivo chave.json nesta pasta, então os celulares não vão achar o servidor sozinhos.');
 
   let ligado = false, iniciarTunel, jaFuncionou = false;

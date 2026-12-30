@@ -29,7 +29,7 @@ import java.util.zip.ZipInputStream;
  * tela existir (mostrar). Nenhuma falha daqui pode impedir o jogo de abrir.
  */
 public final class Carregador implements Runnable {
-    private static final String VERSAO = "1.0.7";
+    private static final String VERSAO = "1.0.8";
     private static final int INTERVALO = 250;
     private static final int TEMPO_NA_TELA = 6000;
     // Os mesmos numeros de oifusion.c.

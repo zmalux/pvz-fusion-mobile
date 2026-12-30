@@ -39,7 +39,7 @@ O PvZ Fusion 4.2 com o mod multiplayer do PC, refeito para Android. É um APK s�
 
 Não precisa de Melon, de patch nem de computador. Quando o jogo abrir, este aviso aparece no topo da tela por alguns segundos:
 
-> 🌻 **Fusion 1.0.7 • mod ligado**
+> 🌻 **Fusion 1.0.8 • mod ligado**
 
 ## 🎮 Como jogar com amigos
 
@@ -51,9 +51,10 @@ Não precisa de Steam, de computador nem de digitar endereço. O multiplayer é 
 
 ## 🌱 O que vem no jogo
 
-- **Coop**: todo mundo no mesmo gramado, com chat, marcação no mapa e um robô que ajuda a plantar.
+- **Coop**: todo mundo no mesmo gramado, com chat e marcação no mapa.
 - **Versus**: plantas contra zumbis, com escolha de mapa e neblina.
 - **Heróis**: a coroa deixa você controlar uma planta ou um zumbi. Ande com o direcional da esquerda e use as duas habilidades nos botões da direita. Toque para mirar sozinho, ou segure e arraste até o alvo.
+- **Robôs**: até 3 por sala, no Coop e no Versus, de planta ou de zumbi. Eles escolhem cartas, juntam plantas, defendem as linhas e usam herói. Dá para escolher entre Fácil, Normal e Difícil no botão **Robôs** da sala.
 - **Treino de heróis**: sozinho na sala, no modo Versus.
 - **Tudo em português**: menus, almanaques, avisos, botões, placas e a ajuda do editor de fases.
 

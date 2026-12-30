@@ -17,8 +17,8 @@ namespace FusionOnline;
 /// </summary>
 static class AchaServidor
 {
-    const string Casa = "ntfy.sh", Canal = "fzn-c5835166ea8d3707b1d2c0f6";
-    const string ChavePublica = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUZVP36du6DPYIJN/ug5VmQy+BjnzS++hMF10i/BxW/XkULNlmetK2Xbwo/l8kfEeH8vdfThUGBW4KGEih/2g3A==";
+    const string Casa = "ntfy.sh", Canal = "fzn-b37e97aa13bb84fa0126c4ed";
+    const string ChavePublica = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE63bo8k87AKns/NUh7+RxccRSE0kc37lepaHXTA3LNLvNYMmnrhdNYkRrAr49bhlbfgLgPYrHdML0JJZYdOSaEw==";
 
     public static async Task<Uri> Achar(CancellationToken ct)
     {

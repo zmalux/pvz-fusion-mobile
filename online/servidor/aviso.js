@@ -10,6 +10,17 @@ function assinar(privada, endereco, hora = Math.floor(Date.now() / 1000)) {
   return `${texto}|${crypto.sign('sha256', Buffer.from(texto), { key: privada, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 }
 
+/**
+ * Avisa no canal novo e, enquanto existir o chave-antiga.json, também no canal das versões velhas do jogo.
+ * A chave antiga só alcança quem ainda não atualizou: as versões novas nem leem aquele canal.
+ */
+function avisadores(dizer = console.log, pasta = __dirname) {
+  const novo = avisador(dizer, path.join(pasta, 'chave.json'));
+  const antigo = avisador((t) => { if (!t.startsWith('Celulares avisados')) dizer('Versões antigas do jogo: ' + t); }, path.join(pasta, 'chave-antiga.json'));
+  if (!novo) return antigo;
+  return antigo ? (endereco) => Promise.all([novo(endereco), antigo(endereco)]) : novo;
+}
+
 /** Publica agora e de novo a cada 3 horas, porque o canal guarda os avisos por 12. Devolve a função que troca o endereço. */
 function avisador(dizer = console.log, arquivo = path.join(__dirname, 'chave.json')) {
   if (!fs.existsSync(arquivo)) return null;
@@ -64,4 +75,4 @@ async function esperarTunel(nome, { testar = responde, pausa = 1000, prazo = 45_
   return false;
 }
 
-module.exports = { assinar, avisador, esperarTunel, responde };
+module.exports = { assinar, avisador, avisadores, esperarTunel, responde };
