@@ -40,9 +40,13 @@ O servidor só guarda quem está em cada sala e repassa bytes: nada que chega da
 Isso não protege contra um ataque de volume contra a Cloudflare nem contra falhas novas no Node ou no Windows: mantenha os dois atualizados.
 
 ## Ligar em uma VPS (Ubuntu)
+Libere as portas TCP 80 e 443 no painel, copie a pasta `servidor` com o `chave.json` e rode:
 ```
-cd servidor && sudo bash instalar-vps.sh 6768
+cd servidor && sudo bash instalar-vps.sh
 ```
+Ele usa o IP público com o [sslip.io](https://sslip.io), tira o certificado com o Caddy, isola o servidor como no PC e avisa os celulares. Se você tem domínio: `sudo bash instalar-vps.sh salas.exemplo.com`.
+
+Só um servidor pode avisar os celulares de cada vez. Depois que a VPS responder, rode o `remover.bat` no PC.
 
 ## Testar
 ```
