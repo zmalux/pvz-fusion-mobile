@@ -1,5 +1,5 @@
 // Prova da SalaOnline contra o servidor de verdade: node ../servidor/servidor.js precisa estar no ar.
-// Uso: dotnet run -- ws://127.0.0.1:8080
+// Uso: dotnet run -- ws://127.0.0.1:6768
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,7 +29,7 @@ public static class Teste
     }
     static SalaOnline Nova() { var s = new SalaOnline(); s.Falha += e => { Console.WriteLine(e); falhas++; }; vivas.Add(s); return s; }
 
-    public static int Main(string[] a) => Rodar(a.Length > 0 ? a[0] : "ws://127.0.0.1:8080");
+    public static int Main(string[] a) => Rodar(a.Length > 0 ? a[0] : "ws://127.0.0.1:6768");
 
     public static int Rodar(string servidor)
     {
@@ -39,7 +39,7 @@ public static class Teste
         using var fio = new Fio(alvo.Host, alvo.Port);
 
         Confere("endereços", SalaOnline.Endereco("abc.trycloudflare.com").ToString() == "wss://abc.trycloudflare.com/"
-            && SalaOnline.Endereco("https://x.onrender.com/").Scheme == "wss" && SalaOnline.Endereco("1.2.3.4:8080").Scheme == "ws" && SalaOnline.Endereco("") == null);
+            && SalaOnline.Endereco("https://x.onrender.com/").Scheme == "wss" && SalaOnline.Endereco("1.2.3.4:6768").Scheme == "ws" && SalaOnline.Endereco("") == null);
 
         var host = Nova(); var ana = Nova(); var bia = Nova();
         host.Criar(servidor, "Host", "teste");

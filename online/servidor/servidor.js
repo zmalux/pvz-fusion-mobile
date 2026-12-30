@@ -13,7 +13,7 @@ const LETRAS = 'BCDFGHJKLMNPQRSTVWXZ'; // sem vogais: não forma palavras nem co
 const DESCARTAVEL = 0x80;
 
 const PADRAO = {
-  porta: Number(process.env.PORT) || 8080,
+  porta: Number(process.env.PORT) || 6768,
   endereco: undefined,       // undefined = aceita conexões de fora
   maxSalas: 200,
   maxJogadores: 12,          // 8 jogadores + 4 espectadores, como no mod do PC

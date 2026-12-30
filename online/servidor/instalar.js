@@ -20,7 +20,7 @@ const ps = (script) => execFileSync(path.join(sistema, 'WindowsPowerShell', 'v1.
   { env: { ...process.env, PASTA: pasta, SALAS: salas, NODE: process.execPath, TUNEL: path.join(__dirname, 'cloudflared.exe') }, stdio: ['ignore', 'pipe', 'inherit'] }).toString().trim();
 const icacls = (...a) => execFileSync(path.join(sistema, 'icacls.exe'), a, { stdio: 'ignore' });
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
-const ocupada = () => new Promise((r) => { const c = net.connect(8080, '127.0.0.1', () => { c.destroy(); r(true); }); c.on('error', () => r(false)); });
+const ocupada = () => new Promise((r) => { const c = net.connect(6768, '127.0.0.1', () => { c.destroy(); r(true); }); c.on('error', () => r(false)); });
 const [ADM, SISTEMA, SERVICO, USUARIOS] = ['*S-1-5-32-544', '*S-1-5-18', '*S-1-5-19', '*S-1-5-32-545'];
 
 function parar() {
@@ -45,8 +45,8 @@ async function instalar() {
   for (let i = 0; i < 10 && await ocupada(); i++) await dormir(1000);
   if (await ocupada()) {
     ps("Start-ScheduledTask -TaskName 'Salas Fusion' -ErrorAction SilentlyContinue");
-    const dono = ps("Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique");
-    throw new Error('Porta 8080 ocupada (PID: ' + (dono || 'desconhecido') + '). Feche o servidor manual ou confira status.bat e tente novamente.');
+    const dono = ps("Get-NetTCPConnection -LocalPort 6768 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique");
+    throw new Error('Porta 6768 ocupada (PID: ' + (dono || 'desconhecido') + '). Feche o servidor manual ou confira status.bat e tente novamente.');
   }
 
   console.log('Copiando os programas...');

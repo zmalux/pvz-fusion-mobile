@@ -1,8 +1,8 @@
 'use strict';
-// Teste de carga: node carga.js ws://127.0.0.1:8080 [salas] [segundos]
+// Teste de carga: node carga.js ws://127.0.0.1:6768 [salas] [segundos]
 // Cada sala tem 4 jogadores. O host manda 40 quadros/s de 1.500 bytes para todos; os outros mandam 40/s de 60 bytes para o host.
 const { WebSocket } = require('ws');
-const [url = 'ws://127.0.0.1:8080', nSalas = 20, seg = 10] = process.argv.slice(2);
+const [url = 'ws://127.0.0.1:6768', nSalas = 20, seg = 10] = process.argv.slice(2);
 const atrasos = []; let mandadas = 0;
 const abrir = (o) => new Promise((ok, ruim) => {
   const ws = new WebSocket(url);

@@ -10,7 +10,7 @@ const { avisador, esperarTunel, responde } = require('./aviso.js');
 
 const windows = process.platform === 'win32';
 const servico = process.argv.includes('--servico'); // ligado pelo Windows, sem janela
-const PORTA = servico ? 8080 : Number(process.env.PORT) || 8080;
+const PORTA = servico ? 6768 : Number(process.env.PORT) || 6768;
 const local = path.join(__dirname, windows ? 'cloudflared.exe' : 'cloudflared');
 const BAIXAR = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-' + (process.arch === 'x64' ? 'amd64' : '386') + '.exe';
 
@@ -87,7 +87,7 @@ async function informarConflito() {
 }
 
 function iniciarTarefaExistente() {
-  if (!windows || servico || PORTA !== 8080) return false;
+  if (!windows || servico || PORTA !== 6768) return false;
   const exe = path.join(process.env.SystemRoot, 'System32', 'schtasks.exe');
   try {
     execFileSync(exe, ['/Query', '/TN', 'Salas Fusion'], { stdio: 'ignore', windowsHide: true });

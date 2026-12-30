@@ -2,7 +2,7 @@
 # Instala o servidor de salas em uma VPS Ubuntu/Debian e deixa ligado sozinho.
 # Uso, dentro desta pasta: sudo bash instalar-vps.sh [porta]
 set -euo pipefail
-PORTA="${1:-8080}"
+PORTA="${1:-6768}"
 [ "$(id -u)" = 0 ] || { echo "Rode com sudo."; exit 1; }
 cd "$(dirname "$0")"
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then

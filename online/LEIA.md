@@ -10,15 +10,15 @@ Precisa do Windows, do Node.js 24 ou mais novo e do `chave.json`, que assina o a
 - `iniciar.bat`: liga em uma janela. Na primeira vez baixa o cloudflared e confere a assinatura. Fechar a janela desliga.
 - `instalar.bat`: liga junto com o Windows, sem janela e antes do login. `remover.bat` desfaz.
 
-- `status.bat`: mostra se está ligado, quem usa a porta 8080 e as últimas linhas do registro.
+- `status.bat`: mostra se está ligado, quem usa a porta 6768 e as últimas linhas do registro.
 
-O endereço normalmente vem de um túnel gratuito da Cloudflare e muda a cada vez. Às vezes ela abre o túnel e não cria o endereço (erro 1016): o servidor espera 10 minutos antes de pedir outro, porque pedidos demais fazem a Cloudflare bloquear o PC por um tempo (429). Se você tem um endereço que não muda e leva a `http://127.0.0.1:8080`, escreva só o nome dele em `endereco.txt`, nesta pasta, e rode o `instalar.bat`: o cloudflared nem é aberto.
+O endereço normalmente vem de um túnel gratuito da Cloudflare e muda a cada vez. Às vezes ela abre o túnel e não cria o endereço (erro 1016): o servidor espera 10 minutos antes de pedir outro, porque pedidos demais fazem a Cloudflare bloquear o PC por um tempo (429). Se você tem um endereço que não muda e leva a `http://127.0.0.1:6768`, escreva só o nome dele em `endereco.txt`, nesta pasta, e rode o `instalar.bat`: o cloudflared nem é aberto.
 
 O [Tailscale](https://tailscale.com/download/windows) dá um endereço assim de graça:
 
 ```powershell
 tailscale up --unattended --hostname=salas --accept-dns=false
-tailscale funnel --bg http://127.0.0.1:8080   # na primeira vez, abre uma página para aprovar
+tailscale funnel --bg http://127.0.0.1:6768   # na primeira vez, abre uma página para aprovar
 ```
 
 Medido em 28/12/2026, de um jogador ao outro: cerca de 310 ms pelo Tailscale e 150 ms pela Cloudflare.
@@ -41,15 +41,15 @@ Isso não protege contra um ataque de volume contra a Cloudflare nem contra falh
 
 ## Ligar em uma VPS (Ubuntu)
 ```
-cd servidor && sudo bash instalar-vps.sh 8080
+cd servidor && sudo bash instalar-vps.sh 6768
 ```
 
 ## Testar
 ```
 cd servidor && npm install && npm test
-PORT=8080 node servidor.js          # em outra janela
-cd ../teste && dotnet run -- ws://127.0.0.1:8080
-node ../servidor/carga.js ws://127.0.0.1:8080 20 10
+PORT=6768 node servidor.js          # em outra janela
+cd ../teste && dotnet run -- ws://127.0.0.1:6768
+node ../servidor/carga.js ws://127.0.0.1:6768 20 10
 ```
 
 ## Estado
