@@ -92,6 +92,7 @@ static int g_ligado_no_quadro = -1; // -1: nada a conferir. O mod costuma ligar 
 static _Atomic int g_carregando;     // GameAPP.Awake ja comecou: o Unity e o il2cpp estao completos
 static atomic_flag g_ja_adiantou = ATOMIC_FLAG_INIT;
 static _Atomic int g_tem_adianto;    // a thread existe e precisa ser esperada
+static _Atomic int g_adiantando;     // ela ainda nao terminou; o Java vigia isto
 static pthread_t g_adianto;
 static int g_resultado_adianto = -1; // so ler depois do pthread_join
 static void *(*g_thread_attach)(void *), (*g_thread_detach)(void *);
@@ -102,10 +103,14 @@ static void *adianta(void *nada) {
     pthread_setname_np(pthread_self(), "fusion-motor");
     double inicio = agora_s();
     void *t = g_thread_attach(g_domain_get());
+#ifdef SIMULA_TRAVA // so para testar a vigia de Carregador.java
+    for (volatile int preso = 1; preso;) {}
+#endif
     int r = motor_abre(g_dlls, g_nativas, g_dados);
     if (r == 0) r = motor_chama(DLL, TIPO, "Adiantar", g_dados);
     if (t) g_thread_detach(t);
     g_resultado_adianto = r;
+    atomic_store(&g_adiantando, 0);
     escreve("Mod adiantado: resultado %d em %.1f s", r, agora_s() - inicio);
     unlink(g_marca); // o jogo ainda pode carregar por muito tempo, e fechar nele nao e culpa do mod
     return NULL;
@@ -121,8 +126,9 @@ static void tenta_adiantar(void) {
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setstacksize(&a, 8 << 20); // o .NET usa mais pilha que o padrao de 1 MB
+    atomic_store(&g_adiantando, 1);
     if (pthread_create(&g_adianto, &a, adianta, NULL) == 0) atomic_store(&g_tem_adianto, 1);
-    else unlink(g_marca);
+    else { atomic_store(&g_adiantando, 0); unlink(g_marca); }
     pthread_attr_destroy(&a);
 }
 
@@ -359,6 +365,11 @@ EXPORTA jboolean Java_oifusion_Carregador_iniciar(JNIEnv *env, jclass classe, js
 EXPORTA jint Java_oifusion_Carregador_estado(JNIEnv *env, jclass classe) {
     (void)env; (void)classe;
     return atomic_load(&g_estado);
+}
+
+EXPORTA jboolean Java_oifusion_Carregador_adiantando(JNIEnv *env, jclass classe) {
+    (void)env; (void)classe;
+    return atomic_load(&g_adiantando) ? JNI_TRUE : JNI_FALSE;
 }
 
 EXPORTA jint Java_oifusion_Carregador_quadros(JNIEnv *env, jclass classe) {

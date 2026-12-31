@@ -32,6 +32,7 @@ public final class Carregador implements Runnable {
     private static final String VERSAO = "1.0.8";
     private static final int INTERVALO = 250;
     private static final int TEMPO_NA_TELA = 6000;
+    private static final int LIMITE_DO_ADIANTO = 60; // segundos; o normal vai de 4 a 15
     // Os mesmos numeros de oifusion.c.
     private static final int MOD_LIGADO = 2, MOD_FALHOU = -2;
 
@@ -53,6 +54,7 @@ public final class Carregador implements Runnable {
     private static native void registra(String texto);
     private static native int estado();
     private static native int quadros();
+    private static native boolean adiantando();
 
     public static void preparar(Activity tela) {
         try {
@@ -66,6 +68,7 @@ public final class Carregador implements Runnable {
                 @Override
                 public void run() {
                     prepararArquivos(app);
+                    vigiar(app);
                 }
             }, "fusion-arquivos").start();
         } catch (Throwable erro) {
@@ -116,6 +119,29 @@ public final class Carregador implements Runnable {
             registra("Nao preparei os arquivos do mod; o jogo segue sem ele: " + erro);
             boolean semEspaco = app.getFilesDir().getUsableSpace() < 200L << 20;
             erroDosArquivos = semEspaco ? "Sem espa\u00e7o: libere uns 300 MB e abra de novo" : "O mod n\u00e3o abriu, o jogo segue sem ele";
+        }
+    }
+
+    /**
+     * Uma vez, em teste, a thread que adianta o mod entrou em laco e o jogo ficou parado esperando por ela.
+     * A tela do Android tambem para nessa hora, entao so outra thread consegue agir: abre o jogo de novo.
+     * A marca "ligando" ja esta gravada, e com ela o mod liga pelo caminho simples, sem adiantar nada.
+     */
+    private static void vigiar(Context app) {
+        try {
+            // Conta voltas e nao o relogio, para o tempo em segundo plano nao valer. O jogo pode ainda nem ter comecado.
+            int presos = 0;
+            for (int i = 0; i < 600 && quadros() == 0 || adiantando(); i++) {
+                Thread.sleep(1000);
+                presos = adiantando() ? presos + 1 : 0;
+                if (presos < LIMITE_DO_ADIANTO) continue;
+                registra("O mod parou ao adiantar. Abrindo o jogo de novo, sem adiantar.");
+                Intent abrir = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
+                if (abrir != null) app.startActivity(Intent.makeRestartActivityTask(abrir.getComponent()));
+                android.os.Process.killProcess(android.os.Process.myPid());
+            }
+        } catch (Throwable erro) {
+            Log.e("OiFusion", "Vigia do mod", erro);
         }
     }
 
