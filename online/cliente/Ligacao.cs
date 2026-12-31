@@ -34,17 +34,30 @@ static class Ligacao
         if (IPAddress.TryParse(nome, out var direto)) ips = new[] { direto };
         else
         {
-            try { ips = await Dns.GetHostAddressesAsync(nome, ct).ConfigureAwait(false); }
-            catch (SocketException e) { erro = e; }
-            for (int i = 0; i < Publicos.Length && (ips == null || ips.Length == 0); i++)
+            // O DNS da operadora às vezes fica mudo por 20 segundos ou mais. Depois de 1,5 s sem resposta os públicos entram
+            // na corrida, e vale quem responder primeiro.
+            var corrida = new System.Collections.Generic.List<Task<IPAddress[]>> { Dns.GetHostAddressesAsync(nome, ct) };
+            await Task.WhenAny(corrida[0], Task.Delay(1500, ct)).ConfigureAwait(false);
+            if (!corrida[0].IsCompletedSuccessfully || corrida[0].Result.Length == 0)
+                foreach (var dns in Publicos) corrida.Add(Publico(dns, nome, ct));
+            while (corrida.Count > 0 && (ips == null || ips.Length == 0))
             {
-                try { ips = Ler(await Perguntar(Publicos[i], nome, ct).ConfigureAwait(false)); }
+                var pronto = await Task.WhenAny(corrida).WaitAsync(ct).ConfigureAwait(false);
+                corrida.Remove(pronto);
+                try { ips = await pronto.ConfigureAwait(false); }
                 catch (Exception e) when (!ct.IsCancellationRequested) { erro ??= e; }
             }
+            // quem perdeu a corrida ainda termina sozinho: a falha dele não interessa mais
+            foreach (var resto in corrida) _ = resto.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
         }
         if (ips == null || ips.Length == 0) throw erro ?? new SocketException((int)SocketError.HostNotFound);
+        // IPv4 primeiro: muita rede de celular anuncia IPv6 que não leva a lugar nenhum
+        Array.Sort(ips, (x, y) => (x.AddressFamily == AddressFamily.InterNetwork ? 0 : 1) - (y.AddressFamily == AddressFamily.InterNetwork ? 0 : 1));
         await tcp.ConnectAsync(ips, porta, ct).ConfigureAwait(false);
     }
+
+    static async Task<IPAddress[]> Publico((string ip, string nome, string caminho) dns, string nome, CancellationToken ct) =>
+        Ler(await Perguntar(dns, nome, ct).ConfigureAwait(false));
 
     static async Task<string> Perguntar((string ip, string nome, string caminho) dns, string nome, CancellationToken fora)
     {
